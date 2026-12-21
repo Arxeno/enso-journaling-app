@@ -26,21 +26,29 @@ const releaseOnlyBlocked = [
   'android.permission.SYSTEM_ALERT_WINDOW',
 ];
 
+/**
+ * Dev builds install as a separate app ("Ensō dev", app.enso.journal.dev) with
+ * its own database, so testing on the phone never touches the real journal and
+ * the release APK installs without uninstalling anything first.
+ */
+const appName = isRelease ? 'Ensō' : 'Ensō dev';
+const androidPackage = isRelease ? 'app.enso.journal' : 'app.enso.journal.dev';
+
 const font = (file: string) => `./assets/fonts/${file}.ttf`;
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: 'Ensō',
+  name: appName,
   slug: 'enso',
   version: '1.0.0',
-  scheme: 'enso',
+  scheme: isRelease ? 'enso' : 'enso-dev',
   platforms: ['android'],
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   icon: './assets/images/icon.png',
   backgroundColor: '#F4F1EA',
   android: {
-    package: 'app.enso.journal',
+    package: androidPackage,
     versionCode: 1,
     allowBackup: false,
     blockedPermissions: isRelease ? [...neverNeeded, ...releaseOnlyBlocked] : neverNeeded,

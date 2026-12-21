@@ -31,7 +31,24 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
+.env.*
 .env*.local
+
+# Release signing (keystore and its passwords never leave this machine)
+*.keystore
+keystore.properties
+local.properties
+
+# Build output
+*.apk
+*.aab
+build/
+coverage/
+
+# Journal data: exports and archives made while testing must never be committed
+*.enso
+enso_*.md
 
 # typescript
 *.tsbuildinfo
