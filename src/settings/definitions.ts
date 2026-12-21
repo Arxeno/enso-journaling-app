@@ -1,0 +1,95 @@
+/**
+ * Every setting Ensō stores, with its default and a validator.
+ * Values live in the `settings` table as JSON text. Anything unreadable falls
+ * back to its default rather than breaking the app.
+ */
+import type { TextSize, ThemePreference } from '@/theme/tokens';
+
+export interface Settings {
+  /** A1: Washi, Sumi or follow the system. */
+  theme: ThemePreference;
+  /** A1: writing text size. */
+  textSize: TextSize;
+  /** A1: one soft haptic when an entry closes. */
+  haptics: boolean;
+  /** A1: optional wooden-block tap. */
+  sound: boolean;
+  /** W6: hour (0–5) at which a new day starts. 0 is midnight. */
+  dayStartHour: number;
+  /** S1: app lock on or off. The PIN itself lives in secure storage, never here. */
+  lockEnabled: boolean;
+  /** S1: seconds in the background before the lock engages. */
+  lockAfterSeconds: number;
+  /** First-launch onboarding has been completed or skipped. */
+  onboarded: boolean;
+  /** The one-time "this file leaves Ensō unencrypted" note has been shown. */
+  exportNoticeSeen: boolean;
+}
+
+export type SettingKey = keyof Settings;
+
+export const DAY_START_HOURS = [0, 1, 2, 3, 4, 5] as const;
+export const LOCK_AFTER_CHOICES = [0, 60, 300, 900] as const;
+
+export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
+  theme: 'system',
+  textSize: 'medium',
+  haptics: true,
+  sound: false,
+  dayStartHour: 0,
+  lockEnabled: false,
+  lockAfterSeconds: 60,
+  onboarded: false,
+  exportNoticeSeen: false,
+});
+
+const oneOf =
+  <T>(choices: readonly T[]) =>
+  (v: unknown): v is T =>
+    choices.includes(v as T);
+const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
+
+const validators: { [K in SettingKey]: (v: unknown) => v is Settings[K] } = {
+  theme: oneOf<ThemePreference>(['washi', 'sumi', 'system']),
+  textSize: oneOf<TextSize>(['small', 'medium', 'large']),
+  haptics: isBoolean,
+  sound: isBoolean,
+  dayStartHour: oneOf<number>(DAY_START_HOURS),
+  lockEnabled: isBoolean,
+  lockAfterSeconds: oneOf<number>(LOCK_AFTER_CHOICES),
+  onboarded: isBoolean,
+  exportNoticeSeen: isBoolean,
+};
+
+export function isSettingKey(key: string): key is SettingKey {
+  return Object.prototype.hasOwnProperty.call(validators, key);
+}
+
+export function isValidSetting<K extends SettingKey>(key: K, value: unknown): value is Settings[K] {
+  return validators[key](value);
+}
+
+/** Builds the full settings object from stored rows; unknown keys and bad values are ignored. */
+export function parseSettings(rows: readonly { key: string; value: string }[]): Settings {
+  const result: Settings = { ...DEFAULT_SETTINGS };
+  for (const { key, value } of rows) {
+    if (!isSettingKey(key)) continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      continue;
+    }
+    if (isValidSetting(key, parsed)) {
+      (result as Record<SettingKey, unknown>)[key] = parsed;
+    }
+  }
+  return result;
+}
+
+export function serializeSetting<K extends SettingKey>(key: K, value: Settings[K]): string {
+  if (!isValidSetting(key, value)) {
+    throw new Error(`invalid value for setting ${key}: ${String(value)}`);
+  }
+  return JSON.stringify(value);
+}
