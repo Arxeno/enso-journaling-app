@@ -1,9 +1,13 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DatabaseContext } from '@/db/DatabaseContext';
 import { DatabaseGate } from '@/db/DatabaseGate';
+import type { EnsoDb } from '@/db/types';
+import { purgeFallenLeaves } from '@/journal/entriesRepo';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { motion } from '@/theme/tokens';
@@ -26,12 +30,32 @@ function ThemedStack() {
   );
 }
 
+/** B5: leaves older than 30 days go for good when the app starts or comes back. */
+function Housekeeping({ db }: { db: EnsoDb }) {
+  useEffect(() => {
+    const tidy = () => {
+      try {
+        purgeFallenLeaves(db, Date.now());
+      } catch {
+        // Nothing depends on it; it runs again next time.
+      }
+    };
+    tidy();
+    const change = AppState.addEventListener('change', (state) => {
+      if (state === 'active') tidy();
+    });
+    return () => change.remove();
+  }, [db]);
+  return null;
+}
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <DatabaseGate>
         {(db) => (
           <DatabaseContext value={db}>
+            <Housekeeping db={db} />
             <SettingsProvider db={db}>
               <ThemeProvider>
                 <ThemedStack />

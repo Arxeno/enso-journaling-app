@@ -6,6 +6,7 @@ import { loadSettings } from '@/settings/repo';
 import { DEFAULT_SETTINGS } from '@/settings/definitions';
 import { openTestDatabase, type TestDatabase } from '@/test/nodeSqlite';
 
+import { loadEntry, restoreEntry, saveEntry } from './entriesRepo';
 import { EntrySession, RETRY_SAVE_MS, SAVE_AFTER_MS, SAVE_AT_LEAST_EVERY_MS } from './EntrySession';
 import type { Moment } from './time';
 
@@ -352,6 +353,122 @@ describe('tags', () => {
     s.flush();
     expect(linked().sort()).toEqual(['entry-1:sleep', 'entry-1:work']);
     expect(rows()[0]!.body).toBe('#work #sleep');
+  });
+});
+
+describe('editing an earlier entry', () => {
+  const edit = (id: string) =>
+    new EntrySession({ db: t.db, clock: () => now, newId: () => 'never', dayStartHour: 0, editing: loadEntry(t.db, id)! });
+  const writeEarlier = () => {
+    const s = openApp();
+    s.setBody('old words #tag');
+    s.done();
+    setClock('2027-03-04T10:00:00+07:00');
+  };
+
+  it('keeps its day and time however long ago it was, and updates the rest', () => {
+    writeEarlier();
+    const e = edit('entry-1');
+    expect(e.getSnapshot()).toMatchObject({ day: '2026-12-21', startedAt: '2026-12-21T21:00:00+07:00' });
+    e.setBody('new words');
+    e.setMood(3);
+    expect(rows()).toMatchObject([
+      { id: 'entry-1', day: '2026-12-21', createdAt: '2026-12-21T21:00:00+07:00', updatedAt: '2027-03-04T10:00:00+07:00', body: 'new words', mood: 3 },
+    ]);
+    expect(t.db.select().from(tags).all()).toEqual([]);
+  });
+
+  it('never turns to a new page, even after a day in the background', () => {
+    writeEarlier();
+    const e = edit('entry-1');
+    e.pause();
+    wait(24 * 60 * 60_000);
+    e.resume();
+    expect(e.getSnapshot()).toMatchObject({ page: 0, hasContent: true });
+  });
+
+  it("leaves today's unfinished entry open", () => {
+    writeEarlier();
+    const today = openApp();
+    today.setBody('unfinished');
+    today.pause();
+    const e = edit('entry-1');
+    e.setBody('changed');
+    e.flush();
+    expect(openApp().getBody()).toBe('unfinished');
+    e.letFall();
+    expect(openApp().getBody()).toBe('unfinished');
+  });
+
+  it('lets an entry fall with its latest words, and nothing late brings it back', () => {
+    writeEarlier();
+    const e = edit('entry-1');
+    e.setBody('last words');
+    expect(e.letFall()).toBe(true);
+    e.setBody('last words!'); // the keyboard commits late
+    e.pause();
+    expect(rows()[0]).toMatchObject({ body: 'last words', deletedAt: '2027-03-04T10:00:00+07:00' });
+  });
+
+  it('does not let an entry fall while its words are unsaved', () => {
+    writeEarlier();
+    const e = edit('entry-1');
+    breakDisk();
+    e.setBody('last words');
+    expect(e.letFall()).toBe(false);
+    repairDisk();
+    wait(RETRY_SAVE_MS);
+    expect(rows()[0]).toMatchObject({ body: 'last words', deletedAt: null });
+  });
+});
+
+describe("today's page after its entry changed elsewhere", () => {
+  const openWith = (text: string) => {
+    const s = openApp();
+    s.setBody(text);
+    s.flush();
+    return s;
+  };
+  const changeElsewhere = (body: string) =>
+    saveEntry(t.db, { ...loadEntry(t.db, 'entry-1')!, body, mood: 2 }, 'unchanged');
+
+  it('shows the edited text instead of overwriting it with its own', () => {
+    const s = openWith('first');
+    changeElsewhere('first, corrected');
+    s.resume();
+    expect(s.getBody()).toBe('first, corrected');
+    expect(s.getSnapshot()).toMatchObject({ page: 1, mood: 2 });
+    s.setBody('first, corrected and more');
+    s.flush();
+    expect(rows()).toMatchObject([{ body: 'first, corrected and more', mood: 2 }]);
+  });
+
+  it('turns to a blank page if the entry was deleted, and does not revive it', () => {
+    const s = openWith('regretted');
+    new EntrySession({ db: t.db, clock: () => now, newId: () => 'never', dayStartHour: 0, editing: rows()[0]! }).letFall();
+    s.resume();
+    expect(s.getSnapshot()).toMatchObject({ hasContent: false, startedAt: null });
+    s.setBody('something else');
+    s.flush();
+    expect(rows().map((r) => [r.body, r.deletedAt === null])).toEqual([
+      ['regretted', false],
+      ['something else', true],
+    ]);
+  });
+
+  it('shows a cleared entry again once it is restored', () => {
+    const s = openWith('cleared by mistake');
+    s.setBody('');
+    s.flush();
+    restoreEntry(t.db, 'entry-1');
+    s.resume();
+    expect(s.getBody()).toBe('cleared by mistake');
+  });
+
+  it('stays put when nothing changed', () => {
+    const s = openWith('same');
+    s.resume();
+    expect(s.getSnapshot().page).toBe(0);
   });
 });
 

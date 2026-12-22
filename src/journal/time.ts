@@ -66,10 +66,14 @@ const MONTHS = [
   'december',
 ] as const;
 
-/** A journal day as a quiet label: "tuesday, 22 december". */
-export function dayLabel(day: string): string {
+/**
+ * A journal day as a quiet label: "tuesday, 22 december". The year is added when
+ * it isn't the same as `today`'s.
+ */
+export function dayLabel(day: string, today: string): string {
   const date = new Date(`${day}T00:00:00Z`);
-  return `${WEEKDAYS[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+  const label = `${WEEKDAYS[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+  return day.slice(0, 4) === today.slice(0, 4) ? label : `${label} ${date.getUTCFullYear()}`;
 }
 
 /** Leaving the app keeps an entry open this long after its last edit. */

@@ -1,0 +1,108 @@
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, StyleSheet, Text, useWindowDimensions, View, type TextInputInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { EntrySession, SessionSnapshot } from '@/journal/EntrySession';
+import type { Mood } from '@/journal/mood';
+import { Fade } from '@/motion/Fade';
+import { useTheme } from '@/theme/ThemeProvider';
+import { motion, space, TOUCH_TARGET, uiType } from '@/theme/tokens';
+
+import { Editor } from './Editor';
+import { MoodPicker } from './MoodPicker';
+import { PageHeader } from './PageHeader';
+import { useFocusMode } from './useFocusMode';
+import { useKeyboardOnOpen, useKeyboardVisible } from './useKeyboard';
+
+interface WritingPageProps {
+  session: EntrySession;
+  entry: SessionSnapshot;
+  /** What screen readers call this page. */
+  label: string;
+  /** The day it belongs to, as shown at the top. */
+  day: string;
+  placeholder: string;
+  autoFocus: boolean;
+  canFinish: boolean;
+  doneHint: string;
+  onDone: () => void;
+  /** The page is fading away because it was finished. */
+  closing?: boolean;
+  /** What sits at the foot of the page. It fades with the other controls. */
+  foot: ReactNode;
+}
+
+/** A page to write on, for a new entry or an earlier one. */
+export function WritingPage(props: WritingPageProps) {
+  const { session, entry, label, day, placeholder, autoFocus, canFinish, doneHint, onDone, closing = false, foot } = props;
+  const { name, colors, writing } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+
+  const input = useRef<TextInputInstance>(null);
+  useKeyboardOnOpen(input);
+  const { controlsVisible, typed, reveal } = useFocusMode();
+  const keyboardVisible = useKeyboardVisible(reveal);
+
+  const [choosingMood, setChoosingMood] = useState(false);
+  const closeMood = useCallback(() => setChoosingMood(false), []);
+  const toggleMood = () => {
+    reveal();
+    setChoosingMood((open) => !open);
+  };
+  const pickMood = (mood: Mood | null) => {
+    session.setMood(mood);
+    closeMood();
+  };
+  const done = () => {
+    reveal();
+    closeMood();
+    onDone();
+  };
+
+  return (
+    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: colors.paper }]}>
+      <PageHeader
+        entry={entry}
+        day={day}
+        canFinish={canFinish}
+        doneHint={doneHint}
+        visible={(controlsVisible || choosingMood) && !closing}
+        onReveal={reveal}
+        onMood={toggleMood}
+        onDone={done}
+      />
+      {entry.saveFailed && (
+        <Text accessibilityLiveRegion="polite" style={[uiType.label, styles.notice, { color: colors.ink }]}>
+          not saved yet. your words are still here, and ensō keeps trying.
+        </Text>
+      )}
+      <View style={styles.fill}>
+        <Fade visible={!closing} duration={motion.settle} style={styles.fill}>
+          <View style={styles.fill} importantForAccessibility={choosingMood ? 'no-hide-descendants' : 'auto'}>
+            <Editor
+              // See Editor: it must start afresh when any of these change.
+              key={[entry.page, name, writing.fontSize, fontScale].join()}
+              session={session}
+              inputRef={input}
+              label={label}
+              autoFocus={autoFocus}
+              placeholder={placeholder}
+              onTyped={typed}
+            />
+          </View>
+        </Fade>
+        <MoodPicker visible={choosingMood} mood={entry.mood} onPick={pickMood} onClose={closeMood} />
+      </View>
+      <Fade visible={controlsVisible && !choosingMood && !closing} style={[styles.foot, { marginBottom: keyboardVisible ? 0 : insets.bottom }]}>
+        {foot}
+      </Fade>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  notice: { paddingHorizontal: space.page, paddingVertical: space.s },
+  foot: { minHeight: TOUCH_TARGET, flexDirection: 'row', justifyContent: 'center', gap: space.xl },
+});

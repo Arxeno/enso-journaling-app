@@ -56,8 +56,9 @@ describe('time formatting', () => {
 
   it('shows the time as written and the day as a lowercase label', () => {
     expect(timeOfDay('2026-12-15T07:12:03+07:00')).toBe('07:12');
-    expect(dayLabel('2026-12-22')).toBe('tuesday, 22 december');
-    expect(dayLabel('2026-03-01')).toBe('sunday, 1 march');
+    expect(dayLabel('2026-12-22', '2026-12-22')).toBe('tuesday, 22 december');
+    expect(dayLabel('2026-03-01', '2026-12-22')).toBe('sunday, 1 march');
+    expect(dayLabel('2025-12-31', '2026-01-01')).toBe('wednesday, 31 december 2025');
   });
 });
 

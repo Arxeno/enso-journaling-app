@@ -1,3 +1,4 @@
+import { useNavigation } from 'expo-router';
 import { useEffect, useState, type RefObject } from 'react';
 import { AppState, Keyboard, type TextInputInstance } from 'react-native';
 
@@ -18,11 +19,12 @@ export function useKeyboardVisible(onHide: () => void): boolean {
 }
 
 /**
- * W1: the keyboard is up whenever the app is opened, including on return from the
- * background. Android ignores a request for the keyboard until the window has
+ * W1: the keyboard is up whenever the app is opened on a page, including on return
+ * from the background. Android ignores a request for the keyboard until the window has
  * focus, so this waits for that rather than for the app becoming active.
  */
 export function useKeyboardOnOpen(input: RefObject<TextInputInstance | null>): void {
+  const navigation = useNavigation();
   useEffect(() => {
     let opening = true;
     const change = AppState.addEventListener('change', (state) => {
@@ -31,6 +33,7 @@ export function useKeyboardOnOpen(input: RefObject<TextInputInstance | null>): v
     const focus = AppState.addEventListener('focus', () => {
       if (!opening) return;
       opening = false;
+      if (!navigation.isFocused()) return; // another screen is covering this page
       // focus() does nothing on an input that already has it, so let go first.
       input.current?.blur();
       input.current?.focus();
@@ -44,5 +47,5 @@ export function useKeyboardOnOpen(input: RefObject<TextInputInstance | null>): v
       focus.remove();
       shown.remove();
     };
-  }, [input]);
+  }, [input, navigation]);
 }

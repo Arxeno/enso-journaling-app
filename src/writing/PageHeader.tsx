@@ -4,13 +4,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SessionSnapshot } from '@/journal/EntrySession';
 import { moodLabel } from '@/journal/mood';
 import { MoodGlyph } from '@/journal/MoodGlyph';
-import { dayLabel, timeOfDay } from '@/journal/time';
+import { timeOfDay } from '@/journal/time';
 import { Fade } from '@/motion/Fade';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space, TOUCH_TARGET, uiType } from '@/theme/tokens';
 
-interface TodayHeaderProps {
+interface PageHeaderProps {
   entry: SessionSnapshot;
+  day: string;
+  canFinish: boolean;
+  doneHint: string;
   visible: boolean;
   onReveal: () => void;
   onMood: () => void;
@@ -22,7 +25,7 @@ interface TodayHeaderProps {
  * When it has faded, touching anywhere along the top edge brings it back, and that
  * first touch never presses a control that can't be seen.
  */
-export function TodayHeader({ entry, visible, onReveal, onMood, onDone }: TodayHeaderProps) {
+export function PageHeader({ entry, day, canFinish, doneHint, visible, onReveal, onMood, onDone }: PageHeaderProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -31,7 +34,7 @@ export function TodayHeader({ entry, visible, onReveal, onMood, onDone }: TodayH
       <Fade visible={visible} style={styles.row}>
         <View style={styles.when}>
           <Text accessibilityRole="header" style={[uiType.label, { color: colors.stone }]}>
-            {dayLabel(entry.day)}
+            {day}
           </Text>
           {entry.startedAt && <Text style={[uiType.label, { color: colors.stone }]}>{timeOfDay(entry.startedAt)}</Text>}
         </View>
@@ -43,11 +46,11 @@ export function TodayHeader({ entry, visible, onReveal, onMood, onDone }: TodayH
         >
           <MoodGlyph mood={entry.mood} color={entry.mood === null ? colors.stone : colors.moss} />
         </Pressable>
-        <Fade visible={entry.hasContent}>
+        <Fade visible={canFinish}>
           <Pressable
             onPress={onDone}
             accessibilityRole="button"
-            accessibilityHint="finishes this entry. the next one starts on a new page."
+            accessibilityHint={doneHint}
             style={styles.control}
           >
             <Text style={[uiType.strong, { color: colors.moss }]}>done</Text>

@@ -8,6 +8,8 @@ import { space } from '@/theme/tokens';
 interface EditorProps {
   session: EntrySession;
   inputRef: RefObject<TextInputInstance | null>;
+  /** What screen readers call this page. */
+  label: string;
   placeholder: string;
   autoFocus: boolean;
   onTyped: () => void;
@@ -22,7 +24,7 @@ interface EditorProps {
  * give it a new `key` whenever the page, theme or text size changes; it then
  * starts again from the session's current text.
  */
-export function Editor({ session, inputRef, placeholder, autoFocus, onTyped }: EditorProps) {
+export function Editor({ session, inputRef, label, placeholder, autoFocus, onTyped }: EditorProps) {
   const { colors, writing } = useTheme();
   const [initialText] = useState(() => session.getBody());
   const end = useRef(initialText.length);
@@ -53,7 +55,7 @@ export function Editor({ session, inputRef, placeholder, autoFocus, onTyped }: E
       importantForAutofill="no"
       disableFullscreenUI
       underlineColorAndroid="transparent"
-      accessibilityLabel="today's page"
+      accessibilityLabel={label}
       style={[styles.input, writing, { color: colors.ink }]}
     />
   );

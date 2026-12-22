@@ -1,52 +1,24 @@
+import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import {
-  AccessibilityInfo,
-  Keyboard,
-  KeyboardAvoidingView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  type TextInputInstance,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AccessibilityInfo, AppState, Keyboard } from 'react-native';
 
-import type { Mood } from '@/journal/mood';
-import { Fade } from '@/motion/Fade';
+import { useDb } from '@/db/DatabaseContext';
+import { EntrySession } from '@/journal/EntrySession';
+import { CONTINUE_WITHIN_MS, dayLabel, systemClock } from '@/journal/time';
+import { useSettings } from '@/settings/SettingsProvider';
 import { useTheme } from '@/theme/ThemeProvider';
-import { motion, motionDuration, space, uiType } from '@/theme/tokens';
-
-import { Editor } from './Editor';
-import { MoodPicker } from './MoodPicker';
-import { TodayHeader } from './TodayHeader';
-import { useEntrySession } from './useEntrySession';
-import { useFocusMode } from './useFocusMode';
-import { useKeyboardOnOpen, useKeyboardVisible } from './useKeyboard';
+import { motion, motionDuration } from '@/theme/tokens';
+import { GlyphButton } from '@/ui/GlyphButton';
+import { newEntryId, useSessionLifecycle } from '@/writing/useSessionLifecycle';
+import { WritingPage } from '@/writing/WritingPage';
 
 /** Home: today's page, ready to write on. */
 export function TodayScreen() {
-  const { name, colors, writing, reduceMotion } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { fontScale } = useWindowDimensions();
-
-  const session = useEntrySession();
+  const { reduceMotion } = useTheme();
+  const router = useRouter();
+  const session = useTodaySession();
   const entry = useSyncExternalStore(session.subscribe, session.getSnapshot);
-
-  const input = useRef<TextInputInstance>(null);
-  useKeyboardOnOpen(input);
-  const { controlsVisible, typed, reveal } = useFocusMode();
-  const keyboardVisible = useKeyboardVisible(reveal);
-
-  const [choosingMood, setChoosingMood] = useState(false);
-  const closeMood = useCallback(() => setChoosingMood(false), []);
-  const toggleMood = () => {
-    reveal();
-    setChoosingMood((open) => !open);
-  };
-  const pickMood = (mood: Mood | null) => {
-    session.setMood(mood);
-    closeMood();
-  };
+  useHomeAfterAWhile();
 
   const [closing, setClosing] = useState(false);
   const pageTurn = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -54,14 +26,12 @@ export function TodayScreen() {
   const done = () => {
     // The entry is on disk and finished before anything moves on screen.
     if (!session.done()) return;
-    closeMood();
     Keyboard.dismiss();
     setClosing(true);
     AccessibilityInfo.announceForAccessibility('entry kept');
     pageTurn.current = setTimeout(
       () => {
         session.turnPage();
-        reveal();
         setClosing(false);
       },
       motionDuration(motion.settle, reduceMotion),
@@ -69,40 +39,67 @@ export function TodayScreen() {
   };
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: colors.paper }]}>
-      <TodayHeader
-        entry={entry}
-        visible={(controlsVisible || choosingMood) && !closing}
-        onReveal={reveal}
-        onMood={toggleMood}
-        onDone={done}
-      />
-      {entry.saveFailed && (
-        <Text accessibilityLiveRegion="polite" style={[uiType.label, styles.notice, { color: colors.ink }]}>
-          not saved yet. your words are still here, and ensō keeps trying.
-        </Text>
-      )}
-      <View style={[styles.fill, { paddingBottom: keyboardVisible ? 0 : insets.bottom }]}>
-        <Fade visible={!closing} duration={motion.settle} style={styles.fill}>
-          <View style={styles.fill} importantForAccessibility={choosingMood ? 'no-hide-descendants' : 'auto'}>
-            <Editor
-              // See Editor: it must start afresh when any of these change.
-              key={[entry.page, name, writing.fontSize, fontScale].join()}
-              session={session}
-              inputRef={input}
-              autoFocus={!entry.afterDone}
-              placeholder={entry.afterDone ? 'kept. begin again when ready.' : 'begin when ready.'}
-              onTyped={typed}
-            />
-          </View>
-        </Fade>
-        <MoodPicker visible={choosingMood} mood={entry.mood} onPick={pickMood} onClose={closeMood} />
-      </View>
-    </KeyboardAvoidingView>
+    <WritingPage
+      session={session}
+      entry={entry}
+      label="today's page"
+      day={dayLabel(entry.day, entry.day)}
+      placeholder={entry.afterDone ? 'kept. begin again when ready.' : 'begin when ready.'}
+      autoFocus={!entry.afterDone}
+      canFinish={entry.hasContent}
+      doneHint="finishes this entry. the next one starts on a new page."
+      onDone={done}
+      closing={closing}
+      foot={
+        <GlyphButton
+          name="journal"
+          label="journal"
+          onPress={() => {
+            Keyboard.dismiss();
+            router.push('/journal');
+          }}
+        />
+      }
+    />
   );
 }
 
-const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  notice: { paddingHorizontal: space.page, paddingVertical: space.s },
-});
+function useTodaySession(): EntrySession {
+  const db = useDb();
+  const { dayStartHour } = useSettings().settings;
+  const [session] = useState(() => new EntrySession({ db, clock: systemClock, newId: newEntryId, dayStartHour }));
+  useEffect(() => session.setDayStartHour(dayStartHour), [session, dayStartHour]);
+  useSessionLifecycle(session);
+  // Other screens read and change the same entries: save on the way out, catch up on return.
+  useFocusEffect(
+    useCallback(() => {
+      session.resume();
+      return () => {
+        session.flush();
+      };
+    }, [session]),
+  );
+  return session;
+}
+
+/**
+ * W1: opening the app means opening today's page. After more than half an hour
+ * away it comes back here, whichever screen was left open.
+ */
+function useHomeAfterAWhile(): void {
+  const router = useRouter();
+  const navigation = useNavigation();
+  useEffect(() => {
+    let leftAt: number | null = null;
+    const change = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        leftAt ??= Date.now();
+        return;
+      }
+      const away = leftAt === null ? 0 : Date.now() - leftAt;
+      leftAt = null;
+      if (away > CONTINUE_WITHIN_MS && !navigation.isFocused()) router.dismissTo('/');
+    });
+    return () => change.remove();
+  }, [router, navigation]);
+}

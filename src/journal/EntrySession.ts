@@ -8,10 +8,14 @@
  * - Changes are saved 500 ms after the last one, at least every 5 s during
  *   unbroken typing, and at once when the app leaves the foreground.
  * - If a save fails the text stays on the page and saving is retried.
+ *
+ * Given an earlier entry (`editing`), the session edits just that one: it never
+ * turns to a new page, and leaves today's unfinished entry alone.
  */
+import type { EntryRow } from '@/db/schema';
 import type { EnsoDb } from '@/db/types';
 
-import { dropEntry, loadOpenEntry, saveEntry } from './entriesRepo';
+import { dropEntry, loadEntry, loadOpenEntry, saveEntry } from './entriesRepo';
 import { toMood, type Mood } from './mood';
 import { canContinue, journalDay, toIsoWithOffset, type Clock } from './time';
 
@@ -25,6 +29,8 @@ export interface EntrySessionDeps {
   /** Makes an entry id for something started at `ms`. */
   newId: (ms: number) => string;
   dayStartHour: number;
+  /** An earlier entry to edit, instead of writing on today's page. */
+  editing?: EntryRow;
 }
 
 /** What the screen needs to draw. It does not change on every keystroke. */
@@ -57,6 +63,7 @@ export class EntrySession {
   private readonly clock: Clock;
   private readonly newId: (ms: number) => string;
   private dayStartHour: number;
+  private readonly editingEarlier: boolean;
 
   private entry: EntryIdentity | null = null;
   private body = '';
@@ -70,6 +77,8 @@ export class EntrySession {
   /** "Done" was tapped: the entry is finished, though its page may still be fading. */
   private finished = false;
   private inForeground = true;
+  /** The entry was moved to fallen leaves from here. Nothing may write it back. */
+  private fallen = false;
 
   private page = 0;
   private today: string;
@@ -80,13 +89,15 @@ export class EntrySession {
   private readonly listeners = new Set<() => void>();
   private snapshot: SessionSnapshot;
 
-  constructor({ db, clock, newId, dayStartHour }: EntrySessionDeps) {
+  constructor({ db, clock, newId, dayStartHour, editing }: EntrySessionDeps) {
     this.db = db;
     this.clock = clock;
     this.newId = newId;
     this.dayStartHour = dayStartHour;
     this.today = journalDay(clock(), dayStartHour);
-    this.reopenUnfinishedEntry();
+    this.editingEarlier = editing !== undefined;
+    if (editing) this.adopt(editing);
+    else this.reopenUnfinishedEntry();
     this.snapshot = this.takeSnapshot();
   }
 
@@ -163,6 +174,21 @@ export class EntrySession {
     this.publish();
   }
 
+  /**
+   * Moves the entry to fallen leaves, with whatever is on the page saved first.
+   * Returns false, changing nothing on screen, if that could not be done.
+   */
+  letFall(): boolean {
+    if (!this.entry || !this.flush()) return false;
+    try {
+      dropEntry(this.db, this.entry.id, toIsoWithOffset(this.clock()));
+    } catch {
+      return false;
+    }
+    this.fallen = true;
+    return true;
+  }
+
   // -- Leaving and coming back ---------------------------------------------
 
   /** The app left the foreground. Timers may stop there, so later edits save at once. */
@@ -171,11 +197,15 @@ export class EntrySession {
     this.flush();
   }
 
-  /** The app came back: carry on with the entry, or start a new page if it's time. */
+  /**
+   * The app, or this screen, came back: carry on with the entry, or start a new
+   * page if it's time.
+   */
   resume(): void {
     this.inForeground = true;
     this.afterDone = false;
-    if (this.flush()) {
+    if (this.flush() && !this.editingEarlier) {
+      this.catchUp();
       const now = this.clock();
       const { entry, lastEdit } = this;
       if (this.finished || (entry && !canContinue({ day: entry.day, lastEditMs: lastEdit.ms }, now, this.dayStartHour))) {
@@ -200,6 +230,7 @@ export class EntrySession {
   }
 
   private edited(): void {
+    if (this.fallen) return;
     const now = this.clock();
     if (!this.entry) {
       if (!this.hasContent()) return;
@@ -226,7 +257,8 @@ export class EntrySession {
     const { entry, body, mood, lastEdit } = this;
     if (!entry) return;
     if (this.hasContent()) {
-      saveEntry(this.db, { ...entry, updatedAt: lastEdit.iso, body, mood }, { keepOpen: !this.finished });
+      const state = this.editingEarlier ? 'unchanged' : this.finished ? 'finished' : 'open';
+      saveEntry(this.db, { ...entry, updatedAt: lastEdit.iso, body, mood }, state);
       this.stored = true;
     } else if (this.stored) {
       dropEntry(this.db, entry.id, lastEdit.iso);
@@ -237,12 +269,30 @@ export class EntrySession {
     const row = loadOpenEntry(this.db);
     if (!row) return;
     const lastEditMs = Date.parse(row.updatedAt);
-    if (!canContinue({ day: row.day, lastEditMs }, this.clock(), this.dayStartHour)) return;
+    if (canContinue({ day: row.day, lastEditMs }, this.clock(), this.dayStartHour)) this.adopt(row);
+  }
+
+  private adopt(row: EntryRow): void {
     this.entry = { id: row.id, day: row.day, createdAt: row.createdAt };
     this.body = row.body;
     this.mood = toMood(row.mood);
-    this.lastEdit = { ms: lastEditMs, iso: row.updatedAt };
+    this.lastEdit = { ms: Date.parse(row.updatedAt), iso: row.updatedAt };
     this.stored = true;
+  }
+
+  /**
+   * The journal can edit or delete the entry that is still open on this page.
+   * Without this, typing here again would overwrite that with the older text.
+   */
+  private catchUp(): void {
+    if (!this.entry || !this.stored) return;
+    const row = loadEntry(this.db, this.entry.id);
+    if (!row) {
+      if (this.hasContent()) this.startBlankPage();
+    } else if (row.body !== this.body || toMood(row.mood) !== this.mood) {
+      this.adopt(row);
+      this.page += 1;
+    }
   }
 
   private startBlankPage(): void {
