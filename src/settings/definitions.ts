@@ -3,6 +3,7 @@
  * Values live in the `settings` table as JSON text. Anything unreadable falls
  * back to its default rather than breaking the app.
  */
+import { PROMPT_CHOICES, type PromptChoice } from '@/export/prompts';
 import type { TextSize, ThemePreference } from '@/theme/tokens';
 
 export interface Settings {
@@ -24,6 +25,13 @@ export interface Settings {
   onboarded: boolean;
   /** The one-time "this file leaves Ensō unencrypted" note has been shown. */
   exportNoticeSeen: boolean;
+  /** E4: the last export's choices, so the next one starts from them. */
+  exportMood: boolean;
+  exportTags: boolean;
+  exportEmptyDays: boolean;
+  exportPrompt: PromptChoice;
+  /** E4: the owner's own words to the AI. */
+  exportCustomPrompt: string;
 }
 
 export type SettingKey = keyof Settings;
@@ -41,6 +49,11 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   lockAfterSeconds: 60,
   onboarded: false,
   exportNoticeSeen: false,
+  exportMood: true,
+  exportTags: true,
+  exportEmptyDays: false,
+  exportPrompt: 'reflect',
+  exportCustomPrompt: '',
 });
 
 const oneOf =
@@ -48,6 +61,7 @@ const oneOf =
   (v: unknown): v is T =>
     choices.includes(v as T);
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
+const isString = (v: unknown): v is string => typeof v === 'string';
 
 const validators: { [K in SettingKey]: (v: unknown) => v is Settings[K] } = {
   theme: oneOf<ThemePreference>(['washi', 'sumi', 'system']),
@@ -59,6 +73,11 @@ const validators: { [K in SettingKey]: (v: unknown) => v is Settings[K] } = {
   lockAfterSeconds: oneOf<number>(LOCK_AFTER_CHOICES),
   onboarded: isBoolean,
   exportNoticeSeen: isBoolean,
+  exportMood: isBoolean,
+  exportTags: isBoolean,
+  exportEmptyDays: isBoolean,
+  exportPrompt: oneOf<PromptChoice>(PROMPT_CHOICES.map((choice) => choice.value)),
+  exportCustomPrompt: isString,
 };
 
 export function isSettingKey(key: string): key is SettingKey {

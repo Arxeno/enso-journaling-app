@@ -76,6 +76,31 @@ export function dayLabel(day: string, today: string): string {
   return day.slice(0, 4) === today.slice(0, 4) ? label : `${label} ${date.getUTCFullYear()}`;
 }
 
+/** Weekday and month as in "Mon, 15 Dec 2026". */
+const short = (name: string) => name[0]!.toUpperCase() + name.slice(1, 3);
+
+/** The parts of a journal day, for dates that will be read outside the app. */
+export function dayParts(day: string): { weekday: string; date: number; month: string; year: number } {
+  const date = new Date(`${day}T00:00:00Z`);
+  return {
+    weekday: short(WEEKDAYS[date.getUTCDay()]!),
+    date: date.getUTCDate(),
+    month: short(MONTHS[date.getUTCMonth()]!),
+    year: date.getUTCFullYear(),
+  };
+}
+
+const DAY_MS = 24 * 60 * 60_000;
+
+export function addDays(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** How many days a span covers, counting both ends. */
+export function countDays(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS) + 1;
+}
+
 /** Leaving the app keeps an entry open this long after its last edit. */
 export const CONTINUE_WITHIN_MS = 30 * 60_000;
 

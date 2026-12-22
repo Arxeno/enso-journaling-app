@@ -38,6 +38,11 @@ export function TodayScreen() {
     );
   };
 
+  const go = (screen: '/journal' | '/export') => {
+    Keyboard.dismiss();
+    router.push(screen);
+  };
+
   return (
     <WritingPage
       session={session}
@@ -51,14 +56,10 @@ export function TodayScreen() {
       onDone={done}
       closing={closing}
       foot={
-        <GlyphButton
-          name="journal"
-          label="journal"
-          onPress={() => {
-            Keyboard.dismiss();
-            router.push('/journal');
-          }}
-        />
+        <>
+          <GlyphButton name="journal" label="journal" onPress={() => go('/journal')} />
+          <GlyphButton name="export" label="export" onPress={() => go('/export')} />
+        </>
       }
     />
   );

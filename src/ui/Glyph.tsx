@@ -5,7 +5,9 @@ import { GLYPH_STROKE } from '@/theme/tokens';
 /** Thin strokes, never filled. */
 const PATHS = {
   journal: 'M12 6.6C10.3 5.4 7.8 4.9 4.4 4.9v13c3.4 0 5.9.5 7.6 1.7 1.7-1.2 4.2-1.7 7.6-1.7v-13c-3.4 0-5.9.5-7.6 1.7ZM12 6.6v13',
+  export: 'M12 15.2V4M7.9 7.9 12 3.9l4.1 4M5 13.4v5.7h14v-5.7',
   back: 'M14.6 5.4 8 12l6.6 6.6',
+  next: 'M9.4 5.4 16 12l-6.6 6.6',
 } as const;
 
 export type GlyphName = keyof typeof PATHS;

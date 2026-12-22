@@ -1,0 +1,5 @@
+# The same bytes on every machine: the export's golden fixture is compared exactly.
+* text=auto eol=lf
+*.ttf binary
+*.png binary
+*.bat text eol=crlf

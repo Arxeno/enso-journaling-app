@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DatabaseContext } from '@/db/DatabaseContext';
 import { DatabaseGate } from '@/db/DatabaseGate';
 import type { EnsoDb } from '@/db/types';
+import { clearExports } from '@/export/deliver';
 import { purgeFallenLeaves } from '@/journal/entriesRepo';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -30,7 +31,11 @@ function ThemedStack() {
   );
 }
 
-/** B5: leaves older than 30 days go for good when the app starts or comes back. */
+/**
+ * B5: leaves older than 30 days go for good when the app starts or comes back.
+ * Exported files are plain text, so copies from last time are cleared at the start
+ * (not on return: another app may still be reading the one just shared).
+ */
 function Housekeeping({ db }: { db: EnsoDb }) {
   useEffect(() => {
     const tidy = () => {
@@ -41,6 +46,7 @@ function Housekeeping({ db }: { db: EnsoDb }) {
       }
     };
     tidy();
+    clearExports();
     const change = AppState.addEventListener('change', (state) => {
       if (state === 'active') tidy();
     });

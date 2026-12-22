@@ -12,6 +12,7 @@ import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import * as _layout from '@/app/_layout';
 import * as day from '@/app/day/[day]';
 import * as entry from '@/app/entry/[id]';
+import * as exportRoute from '@/app/export';
 import * as index from '@/app/index';
 import * as journal from '@/app/journal';
 import * as leaves from '@/app/leaves';
@@ -31,6 +32,61 @@ jest.mock('expo-crypto', () => {
   const { randomBytes } = jest.requireActual<typeof import('node:crypto')>('node:crypto');
   return { getRandomBytes: (n: number) => new Uint8Array(randomBytes(n)) };
 });
+
+// -- Files, sharing and the clipboard ----------------------------------------
+
+/** What other apps could get hold of, and what was done with it. */
+export const mockOutside = {
+  files: new Map<string, string>(),
+  shared: [] as { name: string; text: string; mimeType?: string }[],
+  clipboard: null as string | null,
+  /** Makes the next write fail, as a full disk would. */
+  diskFull: false,
+};
+jest.mock('expo-file-system', () => {
+  const join = (parts: (string | { uri: string })[]) => parts.map((p) => (typeof p === 'string' ? p : p.uri)).join('/');
+  class Directory {
+    uri: string;
+    constructor(...parts: (string | { uri: string })[]) {
+      this.uri = join(parts);
+    }
+    get exists() {
+      return [...mockOutside.files.keys()].some((path) => path.startsWith(this.uri));
+    }
+    create() {}
+    delete() {
+      for (const path of mockOutside.files.keys()) if (path.startsWith(this.uri)) mockOutside.files.delete(path);
+    }
+  }
+  class File {
+    uri: string;
+    constructor(...parts: (string | { uri: string })[]) {
+      this.uri = join(parts);
+    }
+    create() {
+      mockOutside.files.set(this.uri, '');
+    }
+    // Like the real one, it finishes later, not at once.
+    async write(text: string) {
+      await Promise.resolve();
+      if (mockOutside.diskFull) throw new Error('ENOSPC');
+      mockOutside.files.set(this.uri, text);
+    }
+  }
+  return { Directory, File, Paths: { cache: new Directory('file:///cache') } };
+});
+jest.mock('expo-sharing', () => ({
+  shareAsync: async (uri: string, options: { mimeType?: string }) => {
+    mockOutside.shared.push({ name: uri.split('/').at(-1)!, text: mockOutside.files.get(uri)!, mimeType: options.mimeType });
+  },
+}));
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: async (text: string, options: { android?: { isSensitive?: boolean } }) => {
+    if (!options.android?.isSensitive) throw new Error('the journal must be marked sensitive');
+    mockOutside.clipboard = text;
+    return true;
+  },
+}));
 
 /** The phone's light or dark setting. React Native's own Jest stand-in never changes. */
 const mockScheme = {
@@ -97,6 +153,7 @@ Object.assign((TextInput as unknown as { prototype: object }).prototype, { setSe
 const context = inMemoryContext({
   _layout,
   index,
+  export: exportRoute,
   journal,
   leaves,
   'day/[day]': day,
@@ -125,6 +182,8 @@ export async function setUpApp(now: Date): Promise<void> {
   await runMigrations(t.db);
   handlers.clear();
   mockScheme.value = 'light';
+  Object.assign(mockOutside, { shared: [], clipboard: null, diskFull: false });
+  mockOutside.files.clear();
   setSelection.mockClear();
   jest.spyOn(AppState, 'addEventListener').mockImplementation(listen('app') as never);
   jest.spyOn(Keyboard, 'addListener').mockImplementation(listen('keyboard') as never);
