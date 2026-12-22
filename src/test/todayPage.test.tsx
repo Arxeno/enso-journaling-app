@@ -63,6 +63,7 @@ it('done keeps the entry, then turns to a blank page that waits quietly', async 
   await type('morning');
   await press('done');
   expect(rows()[0]!.body).toBe('morning');
+  await wait(motion.closingCircle);
   await wait(motion.settle);
   expect(input().props).toMatchObject({ autoFocus: false, placeholder: 'kept. begin again when ready.' });
 
@@ -143,6 +144,7 @@ it('says so when a save fails, and stops saying so once it works', async () => {
   await wait(500);
   expect(visibleText()).toContain('not saved yet');
   await press('done');
+  await wait(motion.closingCircle);
   await wait(motion.settle);
   expect(pageText()).toBe('');
   expect(visibleText()).toContain('not saved yet');

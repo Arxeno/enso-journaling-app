@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { EntrySession, SessionSnapshot } from '@/journal/EntrySession';
 import type { Mood } from '@/journal/mood';
 import { useLockStatus } from '@/lock/LockProvider';
+import { Enso } from '@/motion/Enso';
 import { Fade } from '@/motion/Fade';
 import { useTheme } from '@/theme/ThemeProvider';
 import { motion, space, TOUCH_TARGET, uiType } from '@/theme/tokens';
@@ -27,15 +28,15 @@ interface WritingPageProps {
   canFinish: boolean;
   doneHint: string;
   onDone: () => void;
-  /** The page is fading away because it was finished. */
-  closing?: boolean;
+  /** The page was finished: the closing circle is drawn on it, then both fade away. */
+  closing?: 'drawing' | 'fading' | null;
   /** What sits at the foot of the page. It fades with the other controls. */
   foot: ReactNode;
 }
 
 /** A page to write on, for a new entry or an earlier one. */
 export function WritingPage(props: WritingPageProps) {
-  const { session, entry, label, day, placeholder, autoFocus, canFinish, doneHint, onDone, closing = false, foot } = props;
+  const { session, entry, label, day, placeholder, autoFocus, canFinish, doneHint, onDone, closing = null, foot } = props;
   const { name, colors, writing } = useTheme();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
@@ -80,7 +81,7 @@ export function WritingPage(props: WritingPageProps) {
         </Text>
       )}
       <View style={styles.fill}>
-        <Fade visible={!closing} duration={motion.settle} style={styles.fill}>
+        <Fade visible={!closing} hiddenOpacity={closing === 'drawing' ? 0.25 : 0} duration={motion.settle} style={styles.fill}>
           <View style={styles.fill} importantForAccessibility={choosingMood ? 'no-hide-descendants' : 'auto'}>
             <Editor
               // See Editor: it must start afresh when any of these change.
@@ -96,6 +97,13 @@ export function WritingPage(props: WritingPageProps) {
           </View>
         </Fade>
         <MoodPicker visible={choosingMood} mood={entry.mood} onPick={pickMood} onClose={closeMood} />
+        {closing && (
+          <View style={[StyleSheet.absoluteFill, styles.circle]} importantForAccessibility="no-hide-descendants">
+            <Fade visible={closing === 'drawing'} duration={motion.settle}>
+              <Enso duration={motion.closingCircle} size={160} dot />
+            </Fade>
+          </View>
+        )}
       </View>
       <Fade visible={controlsVisible && !choosingMood && !closing} style={[styles.foot, { marginBottom: keyboardVisible ? 0 : insets.bottom }]}>
         {foot}
@@ -106,6 +114,7 @@ export function WritingPage(props: WritingPageProps) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  circle: { alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   notice: { paddingHorizontal: space.page, paddingVertical: space.s },
   foot: { minHeight: TOUCH_TARGET, flexDirection: 'row', justifyContent: 'center', gap: space.xl },
 });

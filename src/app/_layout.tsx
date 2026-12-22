@@ -12,26 +12,32 @@ import { purgeFallenLeaves } from '@/journal/entriesRepo';
 import { LockGate } from '@/lock/LockGate';
 import { LockProvider } from '@/lock/LockProvider';
 import { useScreenGuard } from '@/lock/useScreenGuard';
-import { SettingsProvider } from '@/settings/SettingsProvider';
+import { Onboarding } from '@/onboarding/Onboarding';
+import { SettingsProvider, useSettings } from '@/settings/SettingsProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { motion } from '@/theme/tokens';
 
 function ThemedApp() {
   const theme = useTheme();
+  const { onboarded } = useSettings().settings;
   useScreenGuard();
   return (
     <>
       <StatusBar style={theme.statusBar} />
       <LockGate>
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            // Screens settle in like ink: a fade, never a slide or bounce.
-            animation: theme.reduceMotion ? 'none' : 'fade',
-            animationDuration: motion.settle,
-            contentStyle: { backgroundColor: theme.colors.paper },
-          }}
-        />
+        {onboarded ? (
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              // Screens settle in like ink: a fade, never a slide or bounce.
+              animation: theme.reduceMotion ? 'none' : 'fade',
+              animationDuration: motion.settle,
+              contentStyle: { backgroundColor: theme.colors.paper },
+            }}
+          />
+        ) : (
+          <Onboarding />
+        )}
       </LockGate>
     </>
   );

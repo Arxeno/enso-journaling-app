@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 
 import { useSettings } from '@/settings/SettingsProvider';
@@ -7,8 +7,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { space, uiType } from '@/theme/tokens';
 import { Screen } from '@/ui/Screen';
 
+import { ChoosePin } from './ChoosePin';
 import { pinVault } from './phone';
-import { PinEntry } from './PinEntry';
 import { Unlock } from './Unlock';
 
 /**
@@ -21,9 +21,8 @@ export function PinScreen() {
   const { off } = useLocalSearchParams<{ off?: string }>();
   const router = useRouter();
   const { settings, update } = useSettings();
-  const [step, setStep] = useState<'who' | 'choose' | 'repeat'>(settings.lockEnabled ? 'who' : 'choose');
-  const [note, setNote] = useState('');
-  const chosen = useRef('');
+  const [known, setKnown] = useState(!settings.lockEnabled);
+  const [failed, setFailed] = useState(false);
 
   const leave = useCallback(
     (announcement: string) => {
@@ -34,63 +33,30 @@ export function PinScreen() {
     [router],
   );
 
-  const known = useCallback(() => {
+  const letIn = useCallback(() => {
     if (off === undefined) {
-      setStep('choose');
+      setKnown(true);
       return;
     }
     try {
       // The lock goes first: a leftover PIN is harmless, a lock without one is not.
       update('lockEnabled', false);
     } catch {
-      setNote('the lock is still on. go back and try again.');
+      setFailed(true);
       return;
     }
     void pinVault.removePin().catch(() => {});
     leave('the lock is off');
   }, [off, update, leave]);
 
-  const choose = (pin: string) => {
-    chosen.current = pin;
-    setNote('');
-    setStep('repeat');
-  };
-  const repeat = async (pin: string) => {
-    if (pin !== chosen.current) {
-      setNote('those two were different. choose again.');
-      setStep('choose');
-      return;
-    }
-    try {
-      await pinVault.setPin(pin);
-      update('lockEnabled', true);
-    } catch {
-      setNote('the pin couldn’t be kept. try again.');
-      setStep('choose');
-      return;
-    }
-    leave('the pin is set');
-  };
-
   return (
     <Screen title="lock">
-      {step === 'who' && (
-        <>
-          <Unlock title="first, is it you?" onLetIn={known} />
-          {note !== '' && <Text style={[uiType.label, styles.warning, { color: colors.ink }]}>{note}</Text>}
-        </>
-      )}
-      {step === 'choose' && <PinEntry key="choose" title="choose six digits." note={note} onPin={choose} />}
-      {step === 'repeat' && <PinEntry key="repeat" title="once more." note="" onPin={repeat} />}
-      {step !== 'who' && (
-        <Text style={[uiType.label, styles.warning, { color: colors.stone }]}>
-          keep it somewhere safe. a forgotten pin can’t be recovered, and starting over erases the journal on this phone. an archive is the only way to get it back.
-        </Text>
-      )}
+      {known ? <ChoosePin onSet={() => leave('the pin is set')} /> : <Unlock title="first, is it you?" onLetIn={letIn} />}
+      {failed && <Text style={[uiType.label, styles.failed, { color: colors.ink }]}>the lock is still on. go back and try again.</Text>}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  warning: { textAlign: 'center', paddingHorizontal: space.page, paddingBottom: space.xl },
+  failed: { textAlign: 'center', paddingHorizontal: space.page, paddingBottom: space.xl },
 });

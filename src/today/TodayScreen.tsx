@@ -9,33 +9,39 @@ import { useSettings } from '@/settings/SettingsProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { motion, motionDuration } from '@/theme/tokens';
 import { GlyphButton } from '@/ui/GlyphButton';
+import { softTap } from '@/ui/haptics';
 import { newEntryId, useSessionLifecycle } from '@/writing/useSessionLifecycle';
 import { WritingPage } from '@/writing/WritingPage';
 
 /** Home: today's page, ready to write on. */
 export function TodayScreen() {
   const { reduceMotion } = useTheme();
+  const { haptics } = useSettings().settings;
   const router = useRouter();
   const session = useTodaySession();
   const entry = useSyncExternalStore(session.subscribe, session.getSnapshot);
   useHomeAfterAWhile();
 
-  const [closing, setClosing] = useState(false);
+  const [closing, setClosing] = useState<'drawing' | 'fading' | null>(null);
   const pageTurn = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(pageTurn.current), []);
   const done = () => {
     // The entry is on disk and finished before anything moves on screen.
     if (!session.done()) return;
     Keyboard.dismiss();
-    setClosing(true);
+    setClosing('drawing');
+    if (haptics) softTap();
     AccessibilityInfo.announceForAccessibility('entry kept');
-    pageTurn.current = setTimeout(
-      () => {
-        session.turnPage();
-        setClosing(false);
-      },
-      motionDuration(motion.settle, reduceMotion),
-    );
+    const turn = () => {
+      session.turnPage();
+      setClosing(null);
+    };
+    const fade = () => {
+      setClosing('fading');
+      pageTurn.current = setTimeout(turn, motionDuration(motion.settle, reduceMotion));
+    };
+    // With reduced motion the circle is simply there, for a little less long.
+    pageTurn.current = setTimeout(fade, reduceMotion ? motion.slow : motion.closingCircle);
   };
 
   const go = (screen: '/journal' | '/export' | '/settings') => {

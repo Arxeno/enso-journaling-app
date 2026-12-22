@@ -3,7 +3,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { SessionSnapshot } from '@/journal/EntrySession';
 import { moodLabel } from '@/journal/mood';
-import { MoodGlyph } from '@/journal/MoodGlyph';
 import { timeOfDay } from '@/journal/time';
 import { Fade } from '@/motion/Fade';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -44,7 +43,10 @@ export function PageHeader({ entry, day, canFinish, doneHint, visible, onReveal,
           accessibilityLabel={entry.mood === null ? 'set the weather' : `weather: ${moodLabel(entry.mood)}`}
           style={styles.control}
         >
-          <MoodGlyph mood={entry.mood} color={entry.mood === null ? colors.stone : colors.moss} />
+          {/* In words, like everywhere else: with the three glyphs below, a fourth would be too many. */}
+          <Text style={entry.mood === null ? [uiType.body, { color: colors.stone }] : [uiType.strong, { color: colors.moss }]}>
+            {entry.mood === null ? 'weather' : moodLabel(entry.mood)}
+          </Text>
         </Pressable>
         <Fade visible={canFinish}>
           <Pressable

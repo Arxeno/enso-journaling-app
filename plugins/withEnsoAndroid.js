@@ -13,11 +13,19 @@
 // 4. Release builds: FLAG_SECURE before the first frame, so the pages never show
 //    in recent apps. expo-screen-capture alone sets it only once JavaScript runs,
 //    and can miss a window Android recreates (say, after a font size change).
+// 5. Release builds are signed with the owner's key, given by scripts/build-release.mjs
+//    in the environment. Without one the build fails; it never uses the debug key.
+// 6. The window behind the app is paper, or charcoal when the phone is dark, so
+//    nothing flashes white before the first page is drawn.
 const fs = require('fs');
 const path = require('path');
 const {
   AndroidConfig,
+  withAndroidColors,
+  withAndroidColorsNight,
   withAndroidManifest,
+  withAndroidStyles,
+  withAppBuildGradle,
   withDangerousMod,
   withGradleProperties,
   withMainActivity,
@@ -162,7 +170,51 @@ const withSecureWindow = (config) =>
     return cfg;
   });
 
-module.exports = function withEnsoAndroid(config, { alwaysSecure = false } = {}) {
-  if (alwaysSecure) config = withSecureWindow(config);
+const SIGNING = `
+        release {
+            storeFile file(System.getenv('ENSO_KEYSTORE') ?: 'ENSO_KEYSTORE is not set. Use npm run release')
+            storePassword System.getenv('ENSO_KEYSTORE_PASSWORD')
+            keyAlias 'enso'
+            keyPassword System.getenv('ENSO_KEYSTORE_PASSWORD')
+        }`;
+
+const withOwnersKey = (config) =>
+  withAppBuildGradle(config, (cfg) => {
+    const code = cfg.modResults.contents;
+    if (code.includes(SIGNING)) return cfg;
+    const signed = code
+      .replace(/signingConfigs \{/, (start) => start + SIGNING)
+      .replace(/(buildTypes \{[\s\S]*?\n {8}release \{[\s\S]*?signingConfig signingConfigs\.)debug/, '$1release');
+    if (!signed.includes(SIGNING) || !signed.includes('signingConfig signingConfigs.release')) {
+      throw new Error("withEnsoAndroid: app/build.gradle has changed and can't be given the release key");
+    }
+    cfg.modResults.contents = signed;
+    return cfg;
+  });
+
+/** The same names as in src/theme/tokens.ts: Washi's paper and Sumi's. */
+const PAPER = { day: '#F4F1EA', night: '#1A1917' };
+const WINDOW_COLOR = 'activityBackground';
+
+const withQuietWindow = (config) => {
+  const setColor = (value) => (cfg) => {
+    cfg.modResults = AndroidConfig.Colors.assignColorValue(cfg.modResults, { name: WINDOW_COLOR, value });
+    return cfg;
+  };
+  config = withAndroidColors(config, setColor(PAPER.day));
+  config = withAndroidColorsNight(config, setColor(PAPER.night));
+  return withAndroidStyles(config, (cfg) => {
+    const parent = { name: 'Theme.App.SplashScreen', parent: 'AppTheme' };
+    // Until the app starts: plain paper up to Android 11, paper behind the icon from 12 on.
+    for (const name of ['android:windowBackground', 'android:windowSplashScreenBackground']) {
+      cfg.modResults = AndroidConfig.Styles.assignStylesValue(cfg.modResults, { add: true, parent, name, value: `@color/${WINDOW_COLOR}` });
+    }
+    return cfg;
+  });
+};
+
+module.exports = function withEnsoAndroid(config, { release = false } = {}) {
+  config = withQuietWindow(config);
+  if (release) config = withOwnersKey(withSecureWindow(config));
   return withWindowsLocalProperties(withRulesFile(withNoBackupManifest(withMinSdk(config))));
 };

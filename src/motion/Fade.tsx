@@ -9,6 +9,8 @@ const EASE_OUT = Easing.bezier(...motion.easeOut);
 
 interface FadeProps {
   visible: boolean;
+  /** How much still shows while hidden. */
+  hiddenOpacity?: number;
   /** Milliseconds; shortened when the OS asks for reduced motion. */
   duration?: number;
   style?: StyleProp<ViewStyle>;
@@ -19,20 +21,20 @@ interface FadeProps {
  * Fades its children in and out. While hidden they keep their place but can't be
  * touched, and screen readers skip them.
  */
-export function Fade({ visible, duration = motion.fade, style, children }: FadeProps) {
+export function Fade({ visible, hiddenOpacity = 0, duration = motion.fade, style, children }: FadeProps) {
   const { reduceMotion } = useTheme();
-  const opacity = useSharedValue(visible ? 1 : 0);
+  const opacity = useSharedValue(visible ? 1 : hiddenOpacity);
 
   useEffect(() => {
     opacity.set(
-      withTiming(visible ? 1 : 0, {
+      withTiming(visible ? 1 : hiddenOpacity, {
         duration: motionDuration(duration, reduceMotion),
         easing: EASE_OUT,
         // motionDuration already honours the setting, keeping a brief cross-fade.
         reduceMotion: ReduceMotion.Never,
       }),
     );
-  }, [visible, duration, reduceMotion, opacity]);
+  }, [visible, hiddenOpacity, duration, reduceMotion, opacity]);
 
   const animated = useAnimatedStyle(() => ({ opacity: opacity.get() }));
 

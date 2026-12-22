@@ -1,7 +1,7 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /**
- * Release builds are made with ENSO_RELEASE=1 (see scripts/build-release.ps1).
+ * Release builds are made with ENSO_RELEASE=1 (see scripts/build-release.mjs).
  * They must not be able to reach the network at all, so INTERNET is removed
  * from the merged manifest. Debug builds keep it because they load JS from Metro.
  */
@@ -44,7 +44,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: isRelease ? 'enso' : 'enso-dev',
   platforms: ['android'],
   orientation: 'portrait',
-  userInterfaceStyle: 'automatic',
   icon: './assets/images/icon.png',
   backgroundColor: '#F4F1EA',
   android: {
@@ -93,7 +92,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         },
       },
     ],
-    ['./plugins/withEnsoAndroid', { alwaysSecure: isRelease }],
+    ['./plugins/withEnsoAndroid', { release: isRelease }],
   ],
   experiments: {
     typedRoutes: true,

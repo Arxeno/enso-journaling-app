@@ -9,6 +9,8 @@ interface SettingsContextValue {
   settings: Settings;
   /** Writes to the database first, then updates the UI. */
   update: <K extends SettingKey>(key: K, value: Settings[K]) => void;
+  /** Reads them all again, after something else changed the database. */
+  reload: () => void;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -25,7 +27,9 @@ export function SettingsProvider({ db, children }: { db: EnsoDb; children: React
     [db],
   );
 
-  const value = useMemo(() => ({ settings, update }), [settings, update]);
+  const reload = useCallback(() => setSettings(loadSettings(db)), [db]);
+
+  const value = useMemo(() => ({ settings, update, reload }), [settings, update, reload]);
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 

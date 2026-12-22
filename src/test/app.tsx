@@ -13,6 +13,7 @@ import * as _layout from '@/app/_layout';
 import * as archive from '@/app/archive';
 import * as day from '@/app/day/[day]';
 import * as entry from '@/app/entry/[id]';
+import * as erase from '@/app/erase';
 import * as exportRoute from '@/app/export';
 import * as index from '@/app/index';
 import * as journal from '@/app/journal';
@@ -23,6 +24,7 @@ import * as settingsRoute from '@/app/settings';
 import { runMigrations } from '@/db/migrate';
 import { entries, type EntryRow } from '@/db/schema';
 import type { EnsoDb } from '@/db/types';
+import { saveSetting } from '@/settings/repo';
 
 import { openTestDatabase, type TestDatabase } from './nodeSqlite';
 
@@ -54,6 +56,8 @@ export const mockPhone = {
   /** The fingerprint prompt on screen: call it with whether the owner was recognised. */
   prompt: null as ((recognised: boolean) => void) | null,
   prompts: 0,
+  /** Soft taps felt. */
+  taps: 0,
   /** FLAG_SECURE. */
   secure: false,
 };
@@ -169,6 +173,10 @@ jest.mock('expo-document-picker', () => ({
     return { canceled: false, assets: [{ name, uri }] };
   },
 }));
+jest.mock('expo-haptics', () => ({
+  AndroidHaptics: { Context_Click: 'context-click' },
+  performAndroidHapticsAsync: async () => void (mockPhone.taps += 1),
+}));
 jest.mock('expo-sharing', () => ({
   shareAsync: async (uri: string, options: { mimeType?: string }) => {
     mockOutside.shared.push({ name: uri.split('/').at(-1)!, text: mockOutside.files.get(uri) as string, mimeType: options.mimeType });
@@ -250,6 +258,7 @@ Object.assign((TextInput as unknown as { prototype: object }).prototype, { setSe
 const context = inMemoryContext({
   _layout,
   archive,
+  erase,
   index,
   export: exportRoute,
   journal,
@@ -279,14 +288,16 @@ export async function restartApp(location = '/'): Promise<void> {
   await openApp(location);
 }
 
-export async function setUpApp(now: Date): Promise<void> {
+/** Past the first launch, unless told otherwise. */
+export async function setUpApp(now: Date, { onboarded = true } = {}): Promise<void> {
   t = openTestDatabase();
   await runMigrations(t.db);
+  if (onboarded) saveSetting(t.db, 'onboarded', true);
   handlers.clear();
   mockScheme.value = 'light';
   Object.assign(mockOutside, { shared: [], clipboard: null, diskFull: false, folder: 'content://documents', folderCutsShort: false, chosen: null });
   mockOutside.files.clear();
-  Object.assign(mockPhone, { secretsBroken: false, enrolled: false, prompt: null, prompts: 0, secure: false });
+  Object.assign(mockPhone, { secretsBroken: false, enrolled: false, prompt: null, prompts: 0, taps: 0, secure: false });
   mockPhone.secrets.clear();
   setSelection.mockClear();
   focusInput.mockClear();
