@@ -25,6 +25,10 @@ export interface Settings {
   lockBiometrics: boolean;
   /** Dev builds only: lets the interface be photographed. The real app ignores it. */
   devScreenshots: boolean;
+  /** R1: one reminder a day. Off unless asked for; Android has to allow it too. */
+  reminderEnabled: boolean;
+  /** R1: when, in minutes past midnight. */
+  reminderMinutes: number;
   /** First-launch onboarding has been completed or skipped. */
   onboarded: boolean;
   /** The one-time "this file leaves Ensō unencrypted" note has been shown. */
@@ -53,6 +57,8 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   lockAfterSeconds: 60,
   lockBiometrics: true,
   devScreenshots: false,
+  reminderEnabled: false,
+  reminderMinutes: 21 * 60,
   onboarded: false,
   exportNoticeSeen: false,
   exportMood: true,
@@ -79,6 +85,8 @@ const validators: { [K in SettingKey]: (v: unknown) => v is Settings[K] } = {
   lockAfterSeconds: oneOf<number>(LOCK_AFTER_CHOICES),
   lockBiometrics: isBoolean,
   devScreenshots: isBoolean,
+  reminderEnabled: isBoolean,
+  reminderMinutes: (v): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 24 * 60,
   onboarded: isBoolean,
   exportNoticeSeen: isBoolean,
   exportMood: isBoolean,

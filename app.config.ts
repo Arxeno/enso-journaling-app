@@ -40,7 +40,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: appName,
   slug: 'enso',
-  version: '1.0.0',
+  version: '1.1.0',
   scheme: isRelease ? 'enso' : 'enso-dev',
   platforms: ['android'],
   orientation: 'portrait',
@@ -48,7 +48,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   backgroundColor: '#F4F1EA',
   android: {
     package: androidPackage,
-    versionCode: 1,
+    versionCode: 2,
     allowBackup: false,
     blockedPermissions: isRelease ? [...neverNeeded, ...releaseOnlyBlocked] : neverNeeded,
     softwareKeyboardLayoutMode: 'resize',

@@ -1,5 +1,5 @@
 /** The two-tap calendar: tap the first day, tap the last day. */
-import type { DayRange } from './range';
+import type { DayRange } from '@/export/range';
 
 /** 'YYYY-MM' */
 export type Month = string;

@@ -2,6 +2,7 @@ import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, AppState, Keyboard } from 'react-native';
 
+import { woodTap } from '@/device/enso';
 import { useDb } from '@/db/DatabaseContext';
 import { EntrySession } from '@/journal/EntrySession';
 import { CONTINUE_WITHIN_MS, dayLabel, systemClock } from '@/journal/time';
@@ -16,7 +17,7 @@ import { WritingPage } from '@/writing/WritingPage';
 /** Home: today's page, ready to write on. */
 export function TodayScreen() {
   const { reduceMotion } = useTheme();
-  const { haptics } = useSettings().settings;
+  const { haptics, sound } = useSettings().settings;
   const router = useRouter();
   const session = useTodaySession();
   const entry = useSyncExternalStore(session.subscribe, session.getSnapshot);
@@ -31,6 +32,7 @@ export function TodayScreen() {
     Keyboard.dismiss();
     setClosing('drawing');
     if (haptics) softTap();
+    if (sound) woodTap();
     AccessibilityInfo.announceForAccessibility('entry kept');
     const turn = () => {
       session.turnPage();

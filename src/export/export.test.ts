@@ -7,7 +7,7 @@ import type { Mood } from '@/journal/mood';
 import { countWords } from '@/journal/words';
 import { openTestDatabase, type TestDatabase } from '@/test/nodeSqlite';
 
-import { monthOf, monthWeeks, pickDay, shiftMonth } from './calendar';
+import { monthOf, monthWeeks, pickDay, shiftMonth } from '@/journal/calendar';
 import { countRange, journalRange, loadForExport } from './exportRepo';
 import { buildExport, shiftHeadings, type ExportEntry, type ExportOptions } from './markdown';
 import { PROMPT_CHOICES, promptText } from './prompts';

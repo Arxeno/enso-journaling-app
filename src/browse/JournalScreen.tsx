@@ -48,12 +48,18 @@ export function JournalScreen() {
         onEndReached={() => {
           if (days.length >= limit) setLimit(limit + DAYS_AT_A_TIME);
         }}
-        contentContainerStyle={[styles.days, !leaves && { paddingBottom: insets.bottom + space.xl }]}
+        contentContainerStyle={styles.days}
         ListEmptyComponent={<Text style={[uiType.body, { color: colors.stone }]}>nothing here yet. that’s fine.</Text>}
       />
-      {leaves && (
+      {(days.length > 0 || leaves) && (
         <View style={[styles.foot, { paddingBottom: insets.bottom }]}>
-          <TextButton label="fallen leaves" onPress={() => router.push('/leaves')} />
+          {days.length > 0 && (
+            <>
+              <TextButton label="search" onPress={() => router.push('/search')} />
+              <TextButton label="stones" hint="the whole year, a stone for each day you wrote." onPress={() => router.push('/stones')} />
+            </>
+          )}
+          {leaves && <TextButton label="fallen leaves" onPress={() => router.push('/leaves')} />}
         </View>
       )}
     </Screen>
@@ -86,5 +92,5 @@ const styles = StyleSheet.create({
   days: { paddingHorizontal: space.page, paddingTop: space.m, paddingBottom: space.l },
   day: { paddingBottom: space.xl },
   entry: { paddingTop: space.m, gap: space.xs },
-  foot: { alignItems: 'center' },
+  foot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: space.l, paddingHorizontal: space.m },
 });

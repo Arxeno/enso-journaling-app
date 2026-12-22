@@ -15,6 +15,13 @@
       "when": 1797840186254,
       "tag": "0001_entries_fts",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797927000000,
+      "tag": "0002_search",
+      "breakpoints": true
     }
   ]
 }

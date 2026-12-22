@@ -23,9 +23,12 @@ export function eraseEverything(db: EnsoDb): void {
     tx.delete(entries).run();
     tx.delete(tags).run();
     tx.delete(settingsTable).run();
+    // The search index keeps words of its own until it is rebuilt.
+    tx.run(sql`INSERT INTO entries_fts(entries_fts) VALUES ('rebuild')`);
   });
   try {
-    // Deleted rows linger in the file until it is rewritten.
+    // Deleted rows linger in the file until it is rewritten. Only safe while there are
+    // no entries: it may renumber them, and the search index goes by those numbers.
     db.run(sql`VACUUM`);
     db.run(sql`PRAGMA wal_checkpoint(TRUNCATE)`);
   } catch {

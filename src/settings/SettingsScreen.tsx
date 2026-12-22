@@ -9,11 +9,13 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { space, uiType, type TextSize } from '@/theme/tokens';
 import { Chips } from '@/ui/Chips';
 import { softTap } from '@/ui/haptics';
+import { woodTap } from '@/device/enso';
 import { Screen } from '@/ui/Screen';
 import { TextButton } from '@/ui/TextButton';
 import { ToggleRow } from '@/ui/ToggleRow';
 
 import { DAY_START_HOURS, LOCK_AFTER_CHOICES } from './definitions';
+import { ReminderSettings } from './ReminderSettings';
 import { useSettings } from './SettingsProvider';
 import { ThemeChips } from './ThemeChips';
 
@@ -59,14 +61,25 @@ export function SettingsScreen() {
           />
           {settings.dayStartHour > 0 && label('what you write before then belongs to the day before. earlier entries stay where they are.')}
         </Group>
-        <ToggleRow
-          label="a soft tap when an entry closes"
-          on={settings.haptics}
-          onChange={(on) => {
-            update('haptics', on);
-            if (on) softTap();
-          }}
-        />
+        <View>
+          <ToggleRow
+            label="a soft tap when an entry closes"
+            on={settings.haptics}
+            onChange={(on) => {
+              update('haptics', on);
+              if (on) softTap();
+            }}
+          />
+          <ToggleRow
+            label="the sound of a wooden block"
+            on={settings.sound}
+            onChange={(on) => {
+              update('sound', on);
+              if (on) woodTap();
+            }}
+          />
+        </View>
+        <ReminderSettings />
         <Group>
           <ToggleRow label="lock ensō" on={settings.lockEnabled} onChange={(on) => router.push(on ? '/pin' : '/pin?off=1')} />
           {settings.lockEnabled ? (

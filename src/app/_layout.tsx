@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DatabaseContext } from '@/db/DatabaseContext';
 import { DatabaseGate } from '@/db/DatabaseGate';
 import type { EnsoDb } from '@/db/types';
+import { setReminder } from '@/device/enso';
 import { clearExports } from '@/export/deliver';
 import { purgeFallenLeaves } from '@/journal/entriesRepo';
 import { LockGate } from '@/lock/LockGate';
@@ -19,8 +20,10 @@ import { motion } from '@/theme/tokens';
 
 function ThemedApp() {
   const theme = useTheme();
-  const { onboarded } = useSettings().settings;
+  const { onboarded, reminderEnabled, reminderMinutes } = useSettings().settings;
   useScreenGuard();
+  // Android keeps the alarm itself; this makes sure it matches the settings.
+  useEffect(() => setReminder(reminderEnabled ? reminderMinutes : null), [reminderEnabled, reminderMinutes]);
   return (
     <>
       <StatusBar style={theme.statusBar} />

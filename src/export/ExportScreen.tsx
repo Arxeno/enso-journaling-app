@@ -14,7 +14,7 @@ import { Screen } from '@/ui/Screen';
 import { TextButton } from '@/ui/TextButton';
 import { ToggleRow } from '@/ui/ToggleRow';
 
-import { pickDay, type PickedRange } from './calendar';
+import { pickDay, type PickedRange } from '@/journal/calendar';
 import { copyExport, shareExport, writeExport } from './deliver';
 import { countRange, journalRange, loadForExport } from './exportRepo';
 import { buildExport } from './markdown';

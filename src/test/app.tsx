@@ -20,7 +20,9 @@ import * as journal from '@/app/journal';
 import * as leaves from '@/app/leaves';
 import * as pin from '@/app/pin';
 import * as restore from '@/app/restore';
+import * as search from '@/app/search';
 import * as settingsRoute from '@/app/settings';
+import * as stones from '@/app/stones';
 import { runMigrations } from '@/db/migrate';
 import { entries, type EntryRow } from '@/db/schema';
 import type { EnsoDb } from '@/db/types';
@@ -58,6 +60,12 @@ export const mockPhone = {
   prompts: 0,
   /** Soft taps felt. */
   taps: 0,
+  woodTaps: 0,
+  /** The colours fresh words dry between. */
+  ink: null as [string, string] | null,
+  /** When Android will remind, in minutes past midnight. */
+  reminder: null as number | null,
+  allowsNotifications: true,
   /** FLAG_SECURE. */
   secure: false,
 };
@@ -173,6 +181,12 @@ jest.mock('expo-document-picker', () => ({
     return { canceled: false, assets: [{ name, uri }] };
   },
 }));
+jest.mock('@/device/enso', () => ({
+  dryInk: (_: unknown, fresh: string, dry: string, millis: number) => void (mockPhone.ink = millis > 0 ? [fresh, dry] : null),
+  woodTap: () => void (mockPhone.woodTaps += 1),
+  setReminder: (minutes: number | null) => void (mockPhone.reminder = minutes),
+  mayNotify: async () => mockPhone.allowsNotifications,
+}));
 jest.mock('expo-haptics', () => ({
   AndroidHaptics: { Context_Click: 'context-click' },
   performAndroidHapticsAsync: async () => void (mockPhone.taps += 1),
@@ -265,7 +279,9 @@ const context = inMemoryContext({
   leaves,
   pin,
   restore,
+  search,
   settings: settingsRoute,
+  stones,
   'day/[day]': day,
   'entry/[id]': entry,
 });
@@ -297,7 +313,7 @@ export async function setUpApp(now: Date, { onboarded = true } = {}): Promise<vo
   mockScheme.value = 'light';
   Object.assign(mockOutside, { shared: [], clipboard: null, diskFull: false, folder: 'content://documents', folderCutsShort: false, chosen: null });
   mockOutside.files.clear();
-  Object.assign(mockPhone, { secretsBroken: false, enrolled: false, prompt: null, prompts: 0, taps: 0, secure: false });
+  Object.assign(mockPhone, { secretsBroken: false, enrolled: false, prompt: null, prompts: 0, taps: 0, woodTaps: 0, ink: null, reminder: null, allowsNotifications: true, secure: false });
   mockPhone.secrets.clear();
   setSelection.mockClear();
   focusInput.mockClear();

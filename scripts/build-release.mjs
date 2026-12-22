@@ -24,6 +24,8 @@ const ALLOWED_PERMISSIONS = new Set([
   'android.permission.USE_BIOMETRIC', // the lock
   'android.permission.USE_FINGERPRINT', // the same, on older phones
   'android.permission.VIBRATE', // the soft tap
+  'android.permission.POST_NOTIFICATIONS', // the reminder; asked for only when it is turned on
+  'android.permission.RECEIVE_BOOT_COMPLETED', // the reminder, after the phone restarts
   'android.permission.DETECT_SCREEN_CAPTURE', // comes with expo-screen-capture; grants nothing to read
   `${PACKAGE}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, // AndroidX, private to the app itself
 ]);

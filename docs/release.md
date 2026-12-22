@@ -17,7 +17,7 @@ versi berikutnya mengharuskan Ensō dihapus dulu, dan jurnal di HP ikut terhapus
 Kalau build berhenti dengan `Cannot find a Java installation ... languageVersion=17`, pasang
 JDK 17 lalu ulangi: `winget install Microsoft.OpenJDK.17`
 
-Build pertama bisa belasan menit. Hasilnya `dist\enso-1.0.0.apk`. Skrip memeriksa APK jadi dan menolaknya kalau bisa memakai
+Build pertama bisa belasan menit. Hasilnya `dist\enso-1.1.0.apk`. Skrip memeriksa APK jadi dan menolaknya kalau bisa memakai
 internet, dicadangkan Google, di-debug, atau meminta izin di luar daftar.
 
 ## Memasang di HP
@@ -27,7 +27,7 @@ Nyalakan USB debugging, colokkan HP, lalu tekan Allow di HP.
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 & $adb devices
-& $adb install -r dist\enso-1.0.0.apk
+& $adb install -r dist\enso-1.1.0.apk
 ```
 
 Perintah yang sama dipakai untuk pembaruan; jurnal tetap ada. Buat arsip dulu sebelum
@@ -83,5 +83,14 @@ Kerjakan dengan tulisan percobaan. Pakai Ensō untuk tulisan sungguhan setelah b
 - [ ] Peluncuran pertama: lingkaran, tiga kartu yang bisa digeser, pilihan tema.
 - [ ] TalkBack: semua tombol di halaman utama, PIN, dan pengaturan terbaca.
 
-### 6. Tanpa internet
+### 6. Tambahan versi 1.1
+- [ ] Tinta: kata yang baru diketik sedikit lebih gelap lalu mengering dalam 3 detik. Coba juga saran kata, koreksi otomatis, dan emoji: teks dan kursor tidak pernah melompat.
+- [ ] Tinta pada entri sekitar 10.000 kata: mengetik tetap lancar.
+- [ ] Suara: nyalakan di settings, tekan done. Mode senyap membuatnya diam.
+- [ ] Pengingat: nyalakan (Android 13 ke atas meminta izin), atur beberapa menit ke depan, tutup aplikasi. Muncul tanpa suara, bisa terlambat beberapa menit.
+- [ ] Pengingat masih muncul esok harinya, dan setelah HP dinyalakan ulang.
+- [ ] journal → search: kata, awalan kata, dan `#tag` ditemukan.
+- [ ] journal → stones: batu terbaca di tema terang dan gelap, dan membuka hari yang benar.
+
+### 7. Tanpa internet
 - [ ] Semua di atas juga berjalan dalam mode pesawat.

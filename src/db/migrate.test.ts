@@ -57,12 +57,11 @@ describe('migrations', () => {
   it('are safe to run again on every launch', async () => {
     await runMigrations(t.db);
     const applied = t.raw.prepare('SELECT count(*) AS n FROM __drizzle_migrations').get() as { n: number };
-    expect(applied.n).toBe(2);
+    expect(applied.n).toBe(3);
   });
 
   it('create a working FTS5 index over entries', () => {
     t.db.insert(entries).values({ id: 'e1', day: '2026-12-21', createdAt: 'x', updatedAt: 'x', body: 'slow morning, long walk' }).run();
-    t.raw.exec("INSERT INTO entries_fts(entries_fts) VALUES('rebuild')");
     const hit = t.raw.prepare("SELECT rowid FROM entries_fts WHERE entries_fts MATCH 'walk'").all();
     expect(hit).toHaveLength(1);
   });

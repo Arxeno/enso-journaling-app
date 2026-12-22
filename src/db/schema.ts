@@ -6,7 +6,7 @@
  *
  * The FTS5 table `entries_fts` is created by a hand-written migration
  * (drizzle/0001_entries_fts.sql) because Drizzle cannot describe virtual tables.
- * It is not kept in sync yet; search (B3, v1.1) adds the triggers and a rebuild.
+ * Triggers keep it in step with every change (drizzle/0002_search.sql).
  */
 import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 

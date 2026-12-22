@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { StyleSheet, TextInput, type TextInputInstance } from 'react-native';
 
+import { dryInk } from '@/device/enso';
 import type { EntrySession } from '@/journal/EntrySession';
 import { useTheme } from '@/theme/ThemeProvider';
-import { space } from '@/theme/tokens';
+import { motion, space } from '@/theme/tokens';
 
 interface EditorProps {
   session: EntrySession;
@@ -25,7 +26,7 @@ interface EditorProps {
  * starts again from the session's current text.
  */
 export function Editor({ session, inputRef, label, placeholder, autoFocus, onTyped }: EditorProps) {
-  const { colors, writing } = useTheme();
+  const { colors, writing, reduceMotion } = useTheme();
   const [initialText] = useState(() => session.getBody());
   const end = useRef(initialText.length);
 
@@ -33,6 +34,10 @@ export function Editor({ session, inputRef, label, placeholder, autoFocus, onTyp
     // Carry on at the end of an entry that is already under way.
     if (end.current > 0) inputRef.current?.setSelection(end.current, end.current);
   }, [inputRef]);
+
+  useEffect(() => {
+    if (inputRef.current) dryInk(inputRef.current, colors.inkFresh, colors.ink, reduceMotion ? 0 : motion.inkDry);
+  }, [inputRef, colors, reduceMotion]);
 
   return (
     <TextInput

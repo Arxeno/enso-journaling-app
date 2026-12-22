@@ -6,7 +6,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { TOUCH_TARGET, uiType } from '@/theme/tokens';
 import { GlyphButton } from '@/ui/GlyphButton';
 
-import { monthOf, monthWeeks, shiftMonth, type PickedRange } from './calendar';
+import { monthOf, monthWeeks, shiftMonth, type PickedRange } from '@/journal/calendar';
 
 interface RangeCalendarProps {
   today: string;
