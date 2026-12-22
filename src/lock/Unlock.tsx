@@ -78,7 +78,7 @@ export function Unlock({ title, onLetIn, askOnReturn = false }: UnlockProps) {
         {forgotten ? (
           <Text accessibilityLiveRegion="polite" style={[uiType.label, styles.help, { color: colors.stone }]}>
             a pin can’t be recovered, by anyone. if your fingerprint or face can’t open ensō either, the only way back in is to
-            clear its storage in android’s settings. that erases the journal on this phone.
+            clear its storage in android’s settings. that erases the journal on this phone. an archive can bring it back, if you made one.
           </Text>
         ) : (
           <TextButton label="forgot the pin" onPress={() => setForgotten(true)} />

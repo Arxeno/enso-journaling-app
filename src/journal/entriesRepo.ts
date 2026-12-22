@@ -11,7 +11,7 @@ import type { Mood } from './mood';
 import { extractTags } from './tags';
 import { countWords } from './words';
 
-type Tx = Parameters<Parameters<EnsoDb['transaction']>[0]>[0];
+export type Tx = Parameters<Parameters<EnsoDb['transaction']>[0]>[0];
 
 export interface EntryContent {
   id: string;
@@ -46,7 +46,7 @@ function markFinished(tx: Tx, id: string): void {
 }
 
 /** Makes the entry's tags match its text, and forgets tags nothing uses any more. */
-function syncTags(tx: Tx, entryId: string, body: string): void {
+export function syncTags(tx: Tx, entryId: string, body: string): void {
   const wanted = extractTags(body);
   const current = tx
     .select({ id: tags.id, name: tags.name })

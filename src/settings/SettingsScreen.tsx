@@ -52,6 +52,11 @@ export function SettingsScreen() {
             <Text style={[uiType.label, { color: colors.stone }]}>opens with your fingerprint, your face or six digits.</Text>
           )}
         </View>
+        <View>
+          <TextButton label="make an archive" onPress={() => router.push('/archive')} />
+          <TextButton label="bring back an archive" onPress={() => router.push('/restore')} />
+          <Text style={[uiType.label, { color: colors.stone }]}>one encrypted file with everything in it, the only backup ensō has.</Text>
+        </View>
         {isDevBuild && (
           <ToggleRow label="allow screenshots (dev only)" on={settings.devScreenshots} onChange={(on) => update('devScreenshots', on)} />
         )}

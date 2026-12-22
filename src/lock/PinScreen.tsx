@@ -84,7 +84,7 @@ export function PinScreen() {
       {step === 'repeat' && <PinEntry key="repeat" title="once more." note="" onPin={repeat} />}
       {step !== 'who' && (
         <Text style={[uiType.label, styles.warning, { color: colors.stone }]}>
-          keep it somewhere safe. a forgotten pin can’t be recovered, and starting over erases the journal on this phone.
+          keep it somewhere safe. a forgotten pin can’t be recovered, and starting over erases the journal on this phone. an archive is the only way to get it back.
         </Text>
       )}
     </Screen>

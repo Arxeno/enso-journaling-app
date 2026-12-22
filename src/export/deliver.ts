@@ -20,19 +20,19 @@ export function clearExports(): void {
 }
 
 /** Writes the file and returns its address for sharing. */
-export async function writeExport(name: string, text: string): Promise<string> {
+export async function writeExport(name: string, contents: string | Uint8Array): Promise<string> {
   clearExports();
   const exports = folder();
   exports.create({ intermediates: true, idempotent: true });
   const file = new File(exports, name);
   file.create({ overwrite: true });
-  await file.write(text);
+  await file.write(contents);
   return file.uri;
 }
 
-export function shareExport(uri: string): Promise<void> {
-  // text/plain, not text/markdown: every app that takes text is offered this way.
-  return shareAsync(uri, { mimeType: 'text/plain', dialogTitle: 'export' });
+/** text/plain, not text/markdown: every app that takes text is offered this way. */
+export function shareExport(uri: string, mimeType = 'text/plain'): Promise<void> {
+  return shareAsync(uri, { mimeType, dialogTitle: 'export' });
 }
 
 /** Android refuses clipboard contents of around a megabyte; characters take two bytes. */

@@ -10,6 +10,7 @@ import { AppState, BackHandler, Keyboard, TextInput } from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
 
 import * as _layout from '@/app/_layout';
+import * as archive from '@/app/archive';
 import * as day from '@/app/day/[day]';
 import * as entry from '@/app/entry/[id]';
 import * as exportRoute from '@/app/export';
@@ -17,6 +18,7 @@ import * as index from '@/app/index';
 import * as journal from '@/app/journal';
 import * as leaves from '@/app/leaves';
 import * as pin from '@/app/pin';
+import * as restore from '@/app/restore';
 import * as settingsRoute from '@/app/settings';
 import { runMigrations } from '@/db/migrate';
 import { entries, type EntryRow } from '@/db/schema';
@@ -95,8 +97,14 @@ export const enterPin = async (pin: string) => {
 
 /** What other apps could get hold of, and what was done with it. */
 export const mockOutside = {
-  files: new Map<string, string>(),
+  files: new Map<string, string | Uint8Array>(),
   shared: [] as { name: string; text: string; mimeType?: string }[],
+  /** The folder that will be chosen for an archive; null backs out of choosing. */
+  folder: 'content://documents' as string | null,
+  /** Writing to that folder quietly loses the end, as a failing card would. */
+  folderCutsShort: false,
+  /** The file that will be chosen to bring back; null backs out. */
+  chosen: null as { name: string; bytes: Uint8Array } | null,
   clipboard: null as string | null,
   /** Makes the next write fail, as a full disk would. */
   diskFull: false,
@@ -104,6 +112,15 @@ export const mockOutside = {
 jest.mock('expo-file-system', () => {
   const join = (parts: (string | { uri: string })[]) => parts.map((p) => (typeof p === 'string' ? p : p.uri)).join('/');
   class Directory {
+    static async pickDirectoryAsync() {
+      if (mockOutside.folder === null) throw new Error('The file picker was cancelled by the user');
+      return new Directory(mockOutside.folder);
+    }
+    createFile(name: string) {
+      const file = new File(this, name);
+      file.create();
+      return file;
+    }
     uri: string;
     constructor(...parts: (string | { uri: string })[]) {
       this.uri = join(parts);
@@ -125,17 +142,36 @@ jest.mock('expo-file-system', () => {
       mockOutside.files.set(this.uri, '');
     }
     // Like the real one, it finishes later, not at once.
-    async write(text: string) {
+    async bytes() {
+      return mockOutside.files.get(this.uri) as Uint8Array;
+    }
+    get size() {
+      return mockOutside.files.get(this.uri)!.length;
+    }
+    delete() {
+      mockOutside.files.delete(this.uri);
+    }
+    async write(text: string | Uint8Array) {
       await Promise.resolve();
       if (mockOutside.diskFull) throw new Error('ENOSPC');
-      mockOutside.files.set(this.uri, text);
+      const cut = mockOutside.folderCutsShort && this.uri.startsWith('content:');
+      mockOutside.files.set(this.uri, cut ? text.slice(0, -1) : text);
     }
   }
   return { Directory, File, Paths: { cache: new Directory('file:///cache') } };
 });
+jest.mock('expo-document-picker', () => ({
+  getDocumentAsync: async () => {
+    if (!mockOutside.chosen) return { canceled: true, assets: null };
+    const { name, bytes } = mockOutside.chosen;
+    const uri = `file:///cache/DocumentPicker/${name}`;
+    mockOutside.files.set(uri, bytes);
+    return { canceled: false, assets: [{ name, uri }] };
+  },
+}));
 jest.mock('expo-sharing', () => ({
   shareAsync: async (uri: string, options: { mimeType?: string }) => {
-    mockOutside.shared.push({ name: uri.split('/').at(-1)!, text: mockOutside.files.get(uri)!, mimeType: options.mimeType });
+    mockOutside.shared.push({ name: uri.split('/').at(-1)!, text: mockOutside.files.get(uri) as string, mimeType: options.mimeType });
   },
 }));
 jest.mock('expo-clipboard', () => ({
@@ -213,11 +249,13 @@ Object.assign((TextInput as unknown as { prototype: object }).prototype, { setSe
 
 const context = inMemoryContext({
   _layout,
+  archive,
   index,
   export: exportRoute,
   journal,
   leaves,
   pin,
+  restore,
   settings: settingsRoute,
   'day/[day]': day,
   'entry/[id]': entry,
@@ -246,7 +284,7 @@ export async function setUpApp(now: Date): Promise<void> {
   await runMigrations(t.db);
   handlers.clear();
   mockScheme.value = 'light';
-  Object.assign(mockOutside, { shared: [], clipboard: null, diskFull: false });
+  Object.assign(mockOutside, { shared: [], clipboard: null, diskFull: false, folder: 'content://documents', folderCutsShort: false, chosen: null });
   mockOutside.files.clear();
   Object.assign(mockPhone, { secretsBroken: false, enrolled: false, prompt: null, prompts: 0, secure: false });
   mockPhone.secrets.clear();
@@ -308,6 +346,9 @@ export const press = async (name: string | RegExp) => {
 /** Touching without lifting, for controls that act on the way down. */
 export const touch = (name: string) =>
   act(async () => control(name)!.props.onResponderGrant({ persist() {}, nativeEvent: {}, currentTarget: { measure() {} } }));
+/** Types into a field by its label, on screens with more than one. */
+export const fill = (label: string, text: string) =>
+  act(async () => screen().queryAll((i) => i.props.accessibilityLabel === label && typeof i.props.onChangeText === 'function')[0]!.props.onChangeText(text));
 export const type = (text: string) => act(async () => input().props.onChangeText(text));
 export const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
 /** Runs something against the database or settings while the app is open. */
