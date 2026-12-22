@@ -1,0 +1,70 @@
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { StyleSheet, TextInput, type TextInputInstance } from 'react-native';
+
+import type { EntrySession } from '@/journal/EntrySession';
+import { useTheme } from '@/theme/ThemeProvider';
+import { space } from '@/theme/tokens';
+
+interface EditorProps {
+  session: EntrySession;
+  inputRef: RefObject<TextInputInstance | null>;
+  placeholder: string;
+  autoFocus: boolean;
+  onTyped: () => void;
+}
+
+/**
+ * A plain text input (W4: Markdown is typed, and rendered only when reading).
+ *
+ * The input is uncontrolled so typing never waits for JavaScript, even in a very
+ * long entry. That has one catch on Android: if its text style changes while it is
+ * mounted, React Native resets it to the text it started with. So the parent MUST
+ * give it a new `key` whenever the page, theme or text size changes; it then
+ * starts again from the session's current text.
+ */
+export function Editor({ session, inputRef, placeholder, autoFocus, onTyped }: EditorProps) {
+  const { colors, writing } = useTheme();
+  const [initialText] = useState(() => session.getBody());
+  const end = useRef(initialText.length);
+
+  useEffect(() => {
+    // Carry on at the end of an entry that is already under way.
+    if (end.current > 0) inputRef.current?.setSelection(end.current, end.current);
+  }, [inputRef]);
+
+  return (
+    <TextInput
+      ref={inputRef}
+      multiline
+      autoFocus={autoFocus}
+      defaultValue={initialText}
+      onChangeText={(text) => {
+        session.setBody(text);
+        onTyped();
+      }}
+      placeholder={placeholder}
+      placeholderTextColor={colors.stone}
+      cursorColor={colors.moss}
+      selectionHandleColor={colors.moss}
+      selectionColor={`${colors.moss}40`}
+      autoCapitalize="sentences"
+      // Keep autofill services away from the page.
+      autoComplete="off"
+      importantForAutofill="no"
+      disableFullscreenUI
+      underlineColorAndroid="transparent"
+      accessibilityLabel="today's page"
+      style={[styles.input, writing, { color: colors.ink }]}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  input: {
+    flex: 1,
+    textAlignVertical: 'top',
+    paddingHorizontal: space.page,
+    paddingTop: space.m,
+    paddingBottom: space.l,
+  },
+});

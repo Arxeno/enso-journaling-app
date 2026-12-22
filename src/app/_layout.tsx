@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { DatabaseContext } from '@/db/DatabaseContext';
 import { DatabaseGate } from '@/db/DatabaseGate';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -30,11 +31,13 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <DatabaseGate>
         {(db) => (
-          <SettingsProvider db={db}>
-            <ThemeProvider>
-              <ThemedStack />
-            </ThemeProvider>
-          </SettingsProvider>
+          <DatabaseContext value={db}>
+            <SettingsProvider db={db}>
+              <ThemeProvider>
+                <ThemedStack />
+              </ThemeProvider>
+            </SettingsProvider>
+          </DatabaseContext>
         )}
       </DatabaseGate>
     </SafeAreaProvider>
