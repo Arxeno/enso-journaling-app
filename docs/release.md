@@ -76,6 +76,7 @@ Kerjakan dengan tulisan percobaan. Pakai Ensō untuk tulisan sungguhan setelah b
 ### 5. Halaman dan gerak
 - [ ] Buka aplikasi: keyboard sudah siap dalam 2 detik.
 - [ ] Baris terakhir tidak tertutup keyboard.
+- [ ] Ketik beberapa baris di halaman kosong, lalu Force stop dan buka lagi: jarak barisnya tetap sama.
 - [ ] Kontrol memudar setelah 3 detik mengetik, dan kembali saat tepi atas disentuh.
 - [ ] done: lingkaran digambar 0,8 detik, ada satu getaran lembut, lalu halaman memudar.
 - [ ] Remove animations di pengaturan Android: lingkaran langsung utuh, tanpa gerakan.

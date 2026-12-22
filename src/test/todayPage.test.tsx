@@ -1,6 +1,6 @@
 import { Dimensions } from 'react-native';
 
-import { motion, themes } from '@/theme/tokens';
+import { motion, themes, writingStyle } from '@/theme/tokens';
 
 import {
   back,
@@ -10,6 +10,7 @@ import {
   input,
   leaveApp,
   meanwhile,
+  mockPhone,
   openApp,
   pageText,
   press,
@@ -45,6 +46,27 @@ it('saves what is typed after a pause and shows when the entry began', async () 
   await wait(500);
   expect(rows()).toMatchObject([{ body: 'Slow morning.', day: '2026-12-22', wordCount: 2 }]);
   expect(visibleText()).toContain('09:30');
+});
+
+it('gives a page that starts empty its line height, once, with the first letter', async () => {
+  const { lineHeight } = writingStyle('medium');
+  expect(mockPhone.spacedLines).toEqual([]);
+  await type('S');
+  await type('Slow morning.');
+  expect(mockPhone.spacedLines).toEqual([lineHeight]);
+  await press('done');
+  await wait(motion.closingCircle + motion.settle);
+  await type('Again.');
+  expect(mockPhone.spacedLines).toEqual([lineHeight, lineHeight]);
+});
+
+it('leaves the line height of a page that opens with text to React Native', async () => {
+  await type('Slow morning.');
+  await wait(500);
+  await restartApp();
+  mockPhone.spacedLines = [];
+  await type('Slow morning. More.');
+  expect(mockPhone.spacedLines).toEqual([]);
 });
 
 it('saves when the app is left, before any timer', async () => {
