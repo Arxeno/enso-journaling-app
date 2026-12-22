@@ -5,6 +5,11 @@
 //    for apps targeting Android 12+ it does not stop device-to-device transfer.
 //    data_extraction_rules.xml excludes every domain from both, so the .enso
 //    archive stays the only way the journal leaves the phone.
+// 3. Windows builds: native libraries' object paths exceed 260 characters.
+//    CMake 3.22.1's Ninja (1.10) can't handle that even with Windows long paths
+//    on, so local.properties points the build at the newest CMake >= 3.31 in
+//    the SDK (Ninja 1.12+ is long-path aware). Machine-specific, so it is
+//    detected at prebuild time and never committed (android/ is generated).
 const fs = require('fs');
 const path = require('path');
 const {
@@ -74,6 +79,72 @@ const withRulesFile = (config) =>
     },
   ]);
 
+const LONG_PATH_CMAKE = [3, 31, 0];
+
+function parseVersion(v) {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v);
+  return m ? m.slice(1).map(Number) : null;
+}
+
+function compareVersions(a, b) {
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
+}
+
+function findAndroidSdk() {
+  const candidates = [
+    process.env.ANDROID_HOME,
+    process.env.ANDROID_SDK_ROOT,
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Android', 'Sdk'),
+  ];
+  return candidates.find((p) => p && fs.existsSync(p));
+}
+
+/** Newest CMake in the SDK that is new enough for long paths, or undefined. */
+function findLongPathCmake(sdk) {
+  const dir = path.join(sdk, 'cmake');
+  if (!fs.existsSync(dir)) return undefined;
+  const best = fs
+    .readdirSync(dir)
+    .map((name) => ({ name, version: parseVersion(name) }))
+    .filter((c) => c.version && compareVersions(c.version, LONG_PATH_CMAKE) >= 0)
+    .sort((a, b) => compareVersions(a.version, b.version))
+    .pop();
+  return best && path.join(dir, best.name);
+}
+
+/** Sets key=value lines in a .properties file, keeping any other lines. */
+function setProperties(file, values) {
+  const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split(/\r?\n/) : [];
+  const kept = lines.filter((line) => line.trim() && !Object.keys(values).some((k) => line.startsWith(`${k}=`)));
+  const added = Object.entries(values).map(([k, v]) => `${k}=${v}`);
+  fs.writeFileSync(file, [...kept, ...added].join('\n') + '\n');
+}
+
+const withWindowsLocalProperties = (config) =>
+  withDangerousMod(config, [
+    'android',
+    async (cfg) => {
+      if (process.platform !== 'win32') return cfg;
+      const sdk = findAndroidSdk();
+      if (!sdk) return cfg;
+      const values = { 'sdk.dir': sdk.replace(/\\/g, '/') };
+      const cmake = findLongPathCmake(sdk);
+      if (cmake) {
+        values['cmake.dir'] = cmake.replace(/\\/g, '/');
+      } else {
+        console.warn(
+          '[withEnsoAndroid] No CMake >= 3.31 in the Android SDK. Native builds on Windows may fail on long paths: ' +
+            'install it from Android Studio > SDK Manager > SDK Tools > CMake.',
+        );
+      }
+      setProperties(path.join(cfg.modRequest.platformProjectRoot, 'local.properties'), values);
+      return cfg;
+    },
+  ]);
+
 module.exports = function withEnsoAndroid(config) {
-  return withRulesFile(withNoBackupManifest(withMinSdk(config)));
+  return withWindowsLocalProperties(withRulesFile(withNoBackupManifest(withMinSdk(config))));
 };
