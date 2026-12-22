@@ -5,12 +5,14 @@ import android.content.Context
 import android.graphics.Color
 import android.widget.EditText
 import com.facebook.react.bridge.ReactContext
+import com.facebook.react.uimanager.PixelUtil
 import com.facebook.react.uimanager.UIManagerHelper
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.util.WeakHashMap
+import kotlin.math.ceil
 
 class EnsoModule : Module() {
   private val context: Context
@@ -25,9 +27,7 @@ class EnsoModule : Module() {
 
     /** Fresh words in a text input settle from one colour to the other; 0 ms stops it. False if there is no such input. */
     AsyncFunction("dryInk") { viewTag: Int, fresh: String, dry: String, millis: Int ->
-      val reactContext = context as? ReactContext ?: return@AsyncFunction false
-      val input = UIManagerHelper.getUIManagerForReactTag(reactContext, viewTag)?.resolveView(viewTag) as? EditText
-        ?: return@AsyncFunction false
+      val input = findInput(viewTag) ?: return@AsyncFunction false
       inks.remove(input)?.let(input::removeTextChangedListener)
       if (millis > 0) {
         DryingInk(input, Color.parseColor(fresh), Color.parseColor(dry), millis.toLong()).also {
@@ -35,6 +35,13 @@ class EnsoModule : Module() {
           input.addTextChangedListener(it)
         }
       }
+      true
+    }.runOnQueue(Queues.MAIN)
+
+    /** The line height of a text input that started empty, in the units of a React Native style. False if there is no such input. */
+    AsyncFunction("spaceLines") { viewTag: Int, lineHeight: Float ->
+      val input = findInput(viewTag) ?: return@AsyncFunction false
+      input.spaceLines(ceil(PixelUtil.toPixelFromSP(lineHeight)).toInt())
       true
     }.runOnQueue(Queues.MAIN)
 
@@ -55,5 +62,10 @@ class EnsoModule : Module() {
       woodTap?.release()
       woodTap = null
     }
+  }
+
+  private fun findInput(viewTag: Int): EditText? {
+    val reactContext = context as? ReactContext ?: return null
+    return UIManagerHelper.getUIManagerForReactTag(reactContext, viewTag)?.resolveView(viewTag) as? EditText
   }
 }

@@ -4,6 +4,7 @@ import { findNodeHandle, PermissionsAndroid, Platform, type TextInputInstance } 
 
 interface EnsoModule {
   dryInk(viewTag: number, fresh: string, dry: string, millis: number): Promise<boolean>;
+  spaceLines(viewTag: number, lineHeight: number): Promise<boolean>;
   woodTap(): Promise<void>;
   setReminder(minutes: number | null): Promise<void>;
   canNotify(): Promise<boolean>;
@@ -15,6 +16,12 @@ const native = requireOptionalNativeModule<EnsoModule>('Enso');
 export function dryInk(input: TextInputInstance, fresh: string, dry: string, millis: number): void {
   const tag = findNodeHandle(input);
   if (tag != null) native?.dryInk(tag, fresh, dry, millis).catch(() => {});
+}
+
+/** The line height of an input that started empty. React Native gives one only to text it was given itself. */
+export function spaceLines(input: TextInputInstance, lineHeight: number): void {
+  const tag = findNodeHandle(input);
+  if (tag != null) native?.spaceLines(tag, lineHeight).catch(() => {});
 }
 
 export function woodTap(): void {

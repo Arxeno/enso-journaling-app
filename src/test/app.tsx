@@ -63,6 +63,8 @@ export const mockPhone = {
   woodTaps: 0,
   /** The colours fresh words dry between. */
   ink: null as [string, string] | null,
+  /** The line height given to each page that started empty. */
+  spacedLines: [] as number[],
   /** When Android will remind, in minutes past midnight. */
   reminder: null as number | null,
   allowsNotifications: true,
@@ -183,6 +185,7 @@ jest.mock('expo-document-picker', () => ({
 }));
 jest.mock('@/device/enso', () => ({
   dryInk: (_: unknown, fresh: string, dry: string, millis: number) => void (mockPhone.ink = millis > 0 ? [fresh, dry] : null),
+  spaceLines: (_: unknown, lineHeight: number) => void mockPhone.spacedLines.push(lineHeight),
   woodTap: () => void (mockPhone.woodTaps += 1),
   setReminder: (minutes: number | null) => void (mockPhone.reminder = minutes),
   mayNotify: async () => mockPhone.allowsNotifications,
@@ -313,7 +316,7 @@ export async function setUpApp(now: Date, { onboarded = true } = {}): Promise<vo
   mockScheme.value = 'light';
   Object.assign(mockOutside, { shared: [], clipboard: null, diskFull: false, folder: 'content://documents', folderCutsShort: false, chosen: null });
   mockOutside.files.clear();
-  Object.assign(mockPhone, { secretsBroken: false, enrolled: false, prompt: null, prompts: 0, taps: 0, woodTaps: 0, ink: null, reminder: null, allowsNotifications: true, secure: false });
+  Object.assign(mockPhone, { secretsBroken: false, enrolled: false, prompt: null, prompts: 0, taps: 0, woodTaps: 0, ink: null, spacedLines: [], reminder: null, allowsNotifications: true, secure: false });
   mockPhone.secrets.clear();
   setSelection.mockClear();
   focusInput.mockClear();
