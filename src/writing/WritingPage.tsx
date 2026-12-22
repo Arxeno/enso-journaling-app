@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { EntrySession, SessionSnapshot } from '@/journal/EntrySession';
 import type { Mood } from '@/journal/mood';
+import { useLockStatus } from '@/lock/LockProvider';
 import { Fade } from '@/motion/Fade';
 import { useTheme } from '@/theme/ThemeProvider';
 import { motion, space, TOUCH_TARGET, uiType } from '@/theme/tokens';
@@ -41,6 +42,7 @@ export function WritingPage(props: WritingPageProps) {
 
   const input = useRef<TextInputInstance>(null);
   useKeyboardOnOpen(input);
+  const locked = useLockStatus() === 'locked';
   const { controlsVisible, typed, reveal } = useFocusMode();
   const keyboardVisible = useKeyboardVisible(reveal);
 
@@ -86,7 +88,8 @@ export function WritingPage(props: WritingPageProps) {
               session={session}
               inputRef={input}
               label={label}
-              autoFocus={autoFocus}
+              // A new page can start behind the lock; it is focused once that opens.
+              autoFocus={autoFocus && !locked}
               placeholder={placeholder}
               onTyped={typed}
             />

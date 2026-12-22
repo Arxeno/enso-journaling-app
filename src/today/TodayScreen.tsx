@@ -38,7 +38,7 @@ export function TodayScreen() {
     );
   };
 
-  const go = (screen: '/journal' | '/export') => {
+  const go = (screen: '/journal' | '/export' | '/settings') => {
     Keyboard.dismiss();
     router.push(screen);
   };
@@ -59,6 +59,7 @@ export function TodayScreen() {
         <>
           <GlyphButton name="journal" label="journal" onPress={() => go('/journal')} />
           <GlyphButton name="export" label="export" onPress={() => go('/export')} />
+          <GlyphButton name="settings" label="settings" onPress={() => go('/settings')} />
         </>
       }
     />

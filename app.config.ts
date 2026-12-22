@@ -61,8 +61,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
   },
+  // Read by src/lock/useScreenGuard.ts: only a dev build may allow screenshots.
+  extra: { devBuild: !isRelease },
   plugins: [
     ['expo-router', { root: 'src/app' }],
+    // Ours are stricter (plugins/withEnsoAndroid.js); its own would replace them.
+    ['expo-secure-store', { configureAndroidBackup: false }],
     ['expo-sqlite', { enableFTS: true, useSQLCipher: false }],
     [
       'expo-font',
@@ -89,7 +93,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         },
       },
     ],
-    './plugins/withEnsoAndroid',
+    ['./plugins/withEnsoAndroid', { alwaysSecure: isRelease }],
   ],
   experiments: {
     typedRoutes: true,

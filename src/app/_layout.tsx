@@ -9,24 +9,30 @@ import { DatabaseGate } from '@/db/DatabaseGate';
 import type { EnsoDb } from '@/db/types';
 import { clearExports } from '@/export/deliver';
 import { purgeFallenLeaves } from '@/journal/entriesRepo';
+import { LockGate } from '@/lock/LockGate';
+import { LockProvider } from '@/lock/LockProvider';
+import { useScreenGuard } from '@/lock/useScreenGuard';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { motion } from '@/theme/tokens';
 
-function ThemedStack() {
+function ThemedApp() {
   const theme = useTheme();
+  useScreenGuard();
   return (
     <>
       <StatusBar style={theme.statusBar} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          // Screens settle in like ink: a fade, never a slide or bounce.
-          animation: theme.reduceMotion ? 'none' : 'fade',
-          animationDuration: motion.settle,
-          contentStyle: { backgroundColor: theme.colors.paper },
-        }}
-      />
+      <LockGate>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            // Screens settle in like ink: a fade, never a slide or bounce.
+            animation: theme.reduceMotion ? 'none' : 'fade',
+            animationDuration: motion.settle,
+            contentStyle: { backgroundColor: theme.colors.paper },
+          }}
+        />
+      </LockGate>
     </>
   );
 }
@@ -64,7 +70,9 @@ export default function RootLayout() {
             <Housekeeping db={db} />
             <SettingsProvider db={db}>
               <ThemeProvider>
-                <ThemedStack />
+                <LockProvider>
+                  <ThemedApp />
+                </LockProvider>
               </ThemeProvider>
             </SettingsProvider>
           </DatabaseContext>

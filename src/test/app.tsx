@@ -16,6 +16,8 @@ import * as exportRoute from '@/app/export';
 import * as index from '@/app/index';
 import * as journal from '@/app/journal';
 import * as leaves from '@/app/leaves';
+import * as pin from '@/app/pin';
+import * as settingsRoute from '@/app/settings';
 import { runMigrations } from '@/db/migrate';
 import { entries, type EntryRow } from '@/db/schema';
 import type { EnsoDb } from '@/db/types';
@@ -29,9 +31,65 @@ jest.mock('@/db/client', () => ({
   },
 }));
 jest.mock('expo-crypto', () => {
-  const { randomBytes } = jest.requireActual<typeof import('node:crypto')>('node:crypto');
-  return { getRandomBytes: (n: number) => new Uint8Array(randomBytes(n)) };
+  const { createHash, randomBytes } = jest.requireActual<typeof import('node:crypto')>('node:crypto');
+  return {
+    getRandomBytes: (n: number) => new Uint8Array(randomBytes(n)),
+    CryptoDigestAlgorithm: { SHA256: 'sha256' },
+    digestStringAsync: async (algorithm: string, text: string) => createHash(algorithm).update(text).digest('hex'),
+  };
 });
+
+// -- The lock ----------------------------------------------------------------
+
+/** What the phone knows about its owner. */
+export const mockPhone = {
+  /** Encrypted storage. It outlives the app being closed. */
+  secrets: new Map<string, string>(),
+  /** Makes encrypted storage fail. */
+  secretsBroken: false,
+  /** A fingerprint or face is set up. */
+  enrolled: false,
+  /** The fingerprint prompt on screen: call it with whether the owner was recognised. */
+  prompt: null as ((recognised: boolean) => void) | null,
+  prompts: 0,
+  /** FLAG_SECURE. */
+  secure: false,
+};
+jest.mock('expo-secure-store', () => {
+  const check = () => {
+    if (mockPhone.secretsBroken) throw new Error('keystore');
+  };
+  return {
+    getItemAsync: async (key: string) => (check(), mockPhone.secrets.get(key) ?? null),
+    setItemAsync: async (key: string, value: string) => (check(), void mockPhone.secrets.set(key, value)),
+    deleteItemAsync: async (key: string) => (check(), void mockPhone.secrets.delete(key)),
+  };
+});
+jest.mock('expo-local-authentication', () => ({
+  isEnrolledAsync: async () => mockPhone.enrolled,
+  authenticateAsync: (options: { disableDeviceFallback?: boolean }) => {
+    if (!options.disableDeviceFallback) throw new Error("the phone's own PIN must not open the journal");
+    mockPhone.prompts += 1;
+    return new Promise((resolve) => {
+      mockPhone.prompt = (success) => {
+        mockPhone.prompt = null;
+        resolve({ success });
+      };
+    });
+  },
+}));
+jest.mock('expo-screen-capture', () => ({
+  preventScreenCaptureAsync: async () => void (mockPhone.secure = true),
+  allowScreenCaptureAsync: async () => void (mockPhone.secure = false),
+}));
+// app.config.ts isn't read in tests; this is what it gives a dev build.
+jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '1.0.0', extra: { devBuild: true } } } }));
+/** Answers the fingerprint prompt. */
+export const answerPrompt = (recognised: boolean) => act(async () => mockPhone.prompt!(recognised));
+export const enterPin = async (pin: string) => {
+  for (const digit of pin) await press(digit);
+  await wait(0);
+};
 
 // -- Files, sharing and the clipboard ----------------------------------------
 
@@ -132,6 +190,7 @@ const listen = (source: string) => (event: string, handler: Handler) => {
 const emit = (key: string, arg?: unknown) => act(async () => [...(handlers.get(key) ?? [])].forEach((h) => h(arg)));
 
 export const hideKeyboard = () => emit('keyboard:keyboardDidHide');
+export const windowFocus = () => emit('app:focus');
 export const windowBlur = () => emit('app:blur');
 export const leaveApp = () => emit('app:change', 'background');
 export const returnToApp = async () => {
@@ -146,7 +205,9 @@ export const back = () =>
 
 /** React Native's Jest stand-in for TextInput has no setSelection. */
 export const setSelection = jest.fn();
-Object.assign((TextInput as unknown as { prototype: object }).prototype, { setSelection });
+/** Asking for the keyboard, other than by autoFocus. */
+export const focusInput = jest.fn();
+Object.assign((TextInput as unknown as { prototype: object }).prototype, { setSelection, focus: focusInput, blur() {} });
 
 // -- Life cycle -------------------------------------------------------------
 
@@ -156,14 +217,17 @@ const context = inMemoryContext({
   export: exportRoute,
   journal,
   leaves,
+  pin,
+  settings: settingsRoute,
   'day/[day]': day,
   'entry/[id]': entry,
 });
 process.env.EXPO_ROUTER_IMPORT_MODE = 'sync';
 
-export async function openApp(): Promise<void> {
+/** `location` is the link that opened it. */
+export async function openApp(location = '/'): Promise<void> {
   root = createRoot({ textComponentTypes: ['Text', 'RCTText'] });
-  await act(async () => root!.render(<ExpoRoot context={context} location="/" />));
+  await act(async () => root!.render(<ExpoRoot context={context} location={location} />));
   await act(async () => jest.advanceTimersByTime(0));
 }
 
@@ -171,10 +235,10 @@ export async function openApp(): Promise<void> {
  * Closes the app and opens it again with nothing in memory. Being killed without
  * any warning is covered in EntrySession.test.ts.
  */
-export async function restartApp(): Promise<void> {
+export async function restartApp(location = '/'): Promise<void> {
   await act(async () => root!.unmount());
   handlers.clear();
-  await openApp();
+  await openApp(location);
 }
 
 export async function setUpApp(now: Date): Promise<void> {
@@ -184,7 +248,10 @@ export async function setUpApp(now: Date): Promise<void> {
   mockScheme.value = 'light';
   Object.assign(mockOutside, { shared: [], clipboard: null, diskFull: false });
   mockOutside.files.clear();
+  Object.assign(mockPhone, { secretsBroken: false, enrolled: false, prompt: null, prompts: 0, secure: false });
+  mockPhone.secrets.clear();
   setSelection.mockClear();
+  focusInput.mockClear();
   jest.spyOn(AppState, 'addEventListener').mockImplementation(listen('app') as never);
   jest.spyOn(Keyboard, 'addListener').mockImplementation(listen('keyboard') as never);
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation(listen('back') as never);
@@ -205,8 +272,10 @@ const textOf = (i: TestInstance): string => i.children.map((c) => (typeof c === 
 const isHidden = (i: TestInstance) => i.props.importantForAccessibility === 'no-hide-descendants';
 const reachable = (i: TestInstance | null): boolean => i === null || (!isHidden(i) && reachable(i.parent));
 
-/** The screen on top; the ones below stay mounted, as on a phone. */
+/** The screen on top; the ones below stay mounted, as on a phone. The lock covers them all. */
 function screen(): TestInstance {
+  const cover = root!.container.queryAll((i) => i.props.testID === 'cover')[0];
+  if (cover) return cover;
   const screens = root!.container.queryAll((i) => i.type === 'RNSScreen' || i.type === 'RNSScreenContentWrapper', { includeSelf: false });
   return screens.at(-1) ?? root!.container;
 }
@@ -218,6 +287,8 @@ export const input = (): TestInstance => {
   expect(found).toHaveLength(1);
   return found[0]!;
 };
+/** The page underneath the lock, where nobody can reach it. */
+export const inputBehindLock = (): TestInstance => root!.container.queryAll((i) => typeof i.props.onChangeText === 'function')[0]!;
 export const pageText = () => input().props.defaultValue as string;
 
 /** Something to press, by its label or, failing that, its whole text. */

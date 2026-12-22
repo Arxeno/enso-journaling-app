@@ -21,6 +21,10 @@ export interface Settings {
   lockEnabled: boolean;
   /** S1: seconds in the background before the lock engages. */
   lockAfterSeconds: number;
+  /** S1: fingerprint or face opens the lock, as well as the PIN. */
+  lockBiometrics: boolean;
+  /** Dev builds only: lets the interface be photographed. The real app ignores it. */
+  devScreenshots: boolean;
   /** First-launch onboarding has been completed or skipped. */
   onboarded: boolean;
   /** The one-time "this file leaves Ensō unencrypted" note has been shown. */
@@ -47,6 +51,8 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   dayStartHour: 0,
   lockEnabled: false,
   lockAfterSeconds: 60,
+  lockBiometrics: true,
+  devScreenshots: false,
   onboarded: false,
   exportNoticeSeen: false,
   exportMood: true,
@@ -71,6 +77,8 @@ const validators: { [K in SettingKey]: (v: unknown) => v is Settings[K] } = {
   dayStartHour: oneOf<number>(DAY_START_HOURS),
   lockEnabled: isBoolean,
   lockAfterSeconds: oneOf<number>(LOCK_AFTER_CHOICES),
+  lockBiometrics: isBoolean,
+  devScreenshots: isBoolean,
   onboarded: isBoolean,
   exportNoticeSeen: isBoolean,
   exportMood: isBoolean,

@@ -10,6 +10,9 @@
 //    on, so local.properties points the build at the newest CMake >= 3.31 in
 //    the SDK (Ninja 1.12+ is long-path aware). Machine-specific, so it is
 //    detected at prebuild time and never committed (android/ is generated).
+// 4. Release builds: FLAG_SECURE before the first frame, so the pages never show
+//    in recent apps. expo-screen-capture alone sets it only once JavaScript runs,
+//    and can miss a window Android recreates (say, after a font size change).
 const fs = require('fs');
 const path = require('path');
 const {
@@ -17,6 +20,7 @@ const {
   withAndroidManifest,
   withDangerousMod,
   withGradleProperties,
+  withMainActivity,
 } = require('expo/config-plugins');
 
 const MIN_SDK = '29';
@@ -145,6 +149,20 @@ const withWindowsLocalProperties = (config) =>
     },
   ]);
 
-module.exports = function withEnsoAndroid(config) {
+const SECURE_LINE = '    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) // withEnsoAndroid';
+
+const withSecureWindow = (config) =>
+  withMainActivity(config, (cfg) => {
+    const code = cfg.modResults.contents;
+    if (code.includes(SECURE_LINE)) return cfg;
+    const onCreate = /^ *super\.onCreate\(.*\)$/m;
+    // Better no build than one that quietly shows the journal.
+    if (!onCreate.test(code)) throw new Error('withEnsoAndroid: no super.onCreate(...) in MainActivity to add FLAG_SECURE to');
+    cfg.modResults.contents = code.replace(onCreate, (line) => `${SECURE_LINE}\n${line}`);
+    return cfg;
+  });
+
+module.exports = function withEnsoAndroid(config, { alwaysSecure = false } = {}) {
+  if (alwaysSecure) config = withSecureWindow(config);
   return withWindowsLocalProperties(withRulesFile(withNoBackupManifest(withMinSdk(config))));
 };
