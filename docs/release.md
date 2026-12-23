@@ -80,6 +80,7 @@ Kerjakan dengan tulisan percobaan. Pakai Ensō untuk tulisan sungguhan setelah b
 - [ ] Kontrol memudar setelah 3 detik mengetik, dan kembali saat tepi atas disentuh.
 - [ ] done: lingkaran digambar 0,8 detik, ada satu getaran lembut, lalu halaman memudar.
 - [ ] Remove animations di pengaturan Android: lingkaran langsung utuh, tanpa gerakan.
+- [ ] Ikon di layar utama utuh dan tidak terpotong. Android 13 ke atas: coba juga ikon bertema.
 - [ ] HP mode gelap: tidak ada kilatan putih saat aplikasi dibuka.
 - [ ] Peluncuran pertama: lingkaran, tiga kartu yang bisa digeser, pilihan tema.
 - [ ] TalkBack: semua tombol di halaman utama, PIN, dan pengaturan terbaca.
